@@ -353,6 +353,16 @@ export class OrdersService {
       return this.updateOutletSubOrderStatus(user, id, input);
     }
 
+    // Admin order feeds can carry a sub-order id because each outlet sees its
+    // own fulfillment card. Allow platform admins to act on that same id.
+    // Preserve the existing master-order path for platform-wide transitions.
+    if (isPlatformAdminRole(user.role)) {
+      const subOrder = await this.subOrders.findOneBy({ id });
+      if (subOrder) {
+        return this.updateOutletSubOrderStatus(user, id, input);
+      }
+    }
+
     const order = await this.requireOperationalOrder(user, id);
 
     if (user.role === UserRole.RIDER) {
@@ -628,10 +638,12 @@ export class OrdersService {
     id: string,
     input: UpdateOrderStatusDto,
   ) {
-    const outletId = await this.requireAdminOutletId(user);
-    const subOrder =
-      (await this.subOrders.findOneBy({ id, outletId })) ??
-      (await this.subOrders.findOneBy({ masterOrderId: id, outletId }));
+    const outletId = user.role === UserRole.ADMIN ? await this.requireAdminOutletId(user) : null;
+    const subOrder = outletId
+      ? ((await this.subOrders.findOneBy({ id, outletId })) ??
+        (await this.subOrders.findOneBy({ masterOrderId: id, outletId })))
+      : ((await this.subOrders.findOneBy({ id })) ??
+        (await this.subOrders.findOneBy({ masterOrderId: id })));
 
     if (!subOrder) {
       throw new NotFoundException("Order not found");
