@@ -29,6 +29,17 @@ const DELIVERY_MODE_EMOJI: Record<string, string> = {
   TAKEOUT: "🛍️",
 };
 
+function formatOrderDateTime(value: string): string {
+  return new Intl.DateTimeFormat("en-NG", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(value));
+}
+
 // ─── Compact item list ────────────────────────────────────────────────────────
 
 const FIFTEEN_MINUTES_IN_SECONDS = 15 * 60;
@@ -249,10 +260,7 @@ function CardShell({ order, isAdvancing, accentClass, rightSlot, children }: She
             <div className="shrink-0">
               {rightSlot ?? (
                 <span className="text-xs text-slate-400">
-                  {new Date(order.createdAt).toLocaleTimeString("en-GB", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {formatOrderDateTime(order.createdAt)}
                 </span>
               )}
             </div>
