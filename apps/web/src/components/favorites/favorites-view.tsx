@@ -68,7 +68,7 @@ export function FavoritesView() {
           </span>
         </div>
         <Link
-          href="/menu"
+          href="/"
           className="text-xs font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
         >
           Browse Menu →
@@ -93,10 +93,7 @@ export function FavoritesView() {
           <p className="text-sm text-gray-500 max-w-sm mt-1 mb-6">
             Tap the heart icon on any menu dish to save it here for fast one-tap ordering.
           </p>
-          <Link
-            href="/menu"
-            className="rsc-button rsc-button--primary inline-flex items-center gap-2"
-          >
+          <Link href="/" className="rsc-button rsc-button--primary inline-flex items-center gap-2">
             <ShoppingBag className="w-4 h-4" />
             <span>Discover Dishes</span>
           </Link>
