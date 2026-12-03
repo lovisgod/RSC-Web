@@ -85,7 +85,7 @@ export class OrdersController {
   @Post("outlet/rider-collect")
   @RateLimit({ limit: 20, windowSeconds: 60 })
   @UseGuards(AuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiMessage("Rider collection confirmed")
   @ApiOperation({
     summary: "Verify rider collection pickup code",

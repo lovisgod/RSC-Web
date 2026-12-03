@@ -823,12 +823,17 @@ export class OrdersService {
    * Master order becomes OUT_FOR_DELIVERY when all non-rejected sub-orders are dispatched/collected.
    */
   async riderCollectSubOrderByCode(user: AuthenticatedUser, input: RiderCollectSubOrderDto) {
-    if (user.role !== UserRole.ADMIN) {
-      throw new ForbiddenException("Only outlet admins can verify rider collection");
+    if (!isOperationalAdminRole(user.role)) {
+      throw new ForbiddenException("Only admins can verify rider collection");
     }
 
-    const outletId = await this.requireAdminOutletId(user);
-    const subOrder = await this.subOrders.findOneBy({ outletId, pickupCode: input.code });
+    const subOrder =
+      user.role === UserRole.ADMIN
+        ? await this.subOrders.findOneBy({
+            outletId: await this.requireAdminOutletId(user),
+            pickupCode: input.code,
+          })
+        : await this.subOrders.findOneBy({ pickupCode: input.code });
 
     if (!subOrder) {
       throw new NotFoundException("No order found for that pickup code");
