@@ -5,7 +5,7 @@ export class AddRiderLocationSource1792368000000 implements MigrationInterface {
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `ALTER TABLE "rider_locations" ADD COLUMN IF NOT EXISTS "source" varchar(20) NOT NULL DEFAULT 'app'`,
+      `ALTER TABLE "rider_locations" ADD COLUMN IF NOT EXISTS "source" varchar(20) NOT NULL DEFAULT 'nav_naija'`,
     );
     await queryRunner.query(
       `ALTER TABLE "rider_locations" ADD CONSTRAINT "chk_rider_locations_source" CHECK ("source" IN ('app', 'nav_naija'))`,

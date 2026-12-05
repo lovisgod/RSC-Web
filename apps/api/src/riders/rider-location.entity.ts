@@ -27,6 +27,6 @@ export class RiderLocation {
   @Column({ name: "eta_provider", type: "varchar", length: 20, nullable: true })
   etaProvider!: "google" | "osrm" | null;
 
-  @Column({ name: "source", type: "varchar", length: 20, default: "app" })
+  @Column({ name: "source", type: "varchar", length: 20, default: "nav_naija" })
   source!: "app" | "nav_naija";
 }
