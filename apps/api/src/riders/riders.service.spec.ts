@@ -45,6 +45,9 @@ describe(RidersService.name, () => {
       save: vi.fn((rider: Customer) => Promise.resolve(rider)),
     };
     dataSource = { query: vi.fn() };
+    const config = {
+      get: vi.fn().mockReturnValue({ provider: "app" }),
+    };
     realtime = {
       emitRiderLocationUpdate: vi.fn(),
       emitRiderAvailabilityUpdate: vi.fn(),
@@ -57,6 +60,7 @@ describe(RidersService.name, () => {
       users as unknown as Repository<Customer>,
       {} as Repository<RiderLocation>,
       dataSource as unknown as DataSource,
+      config as never,
       realtime as unknown as RealtimeService,
       orders as unknown as OrdersService,
     );

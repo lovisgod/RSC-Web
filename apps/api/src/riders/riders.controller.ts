@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  MessageEvent,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Sse,
+  UseGuards,
+} from "@nestjs/common";
+import { from, interval, map, Observable, startWith, switchMap } from "rxjs";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 
 import type { AuthenticatedRequest } from "../auth/auth-request";
@@ -45,6 +58,20 @@ export class RidersController {
   })
   listMine(@Req() request: AuthenticatedRequest) {
     return this.riders.listMine(request.user!);
+  }
+
+  @Sse("me/location/stream")
+  @ApiOperation({
+    summary: "Stream my NavNaija tracker location",
+    description:
+      "Rider-only SSE stream for the latest location received from the NavNaija tracking device. Phone GPS reporting is not used when NavNaija tracking is active.",
+  })
+  trackerLocationStream(@Req() request: AuthenticatedRequest): Observable<MessageEvent> {
+    return interval(5_000).pipe(
+      startWith(0),
+      switchMap(() => from(this.riders.latestTrackerLocation(request.user!))),
+      map((location) => ({ data: location ?? {} })),
+    );
   }
 
   @Patch("me/availability")

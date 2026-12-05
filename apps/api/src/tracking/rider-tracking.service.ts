@@ -154,8 +154,8 @@ export class RiderTrackingService implements OnModuleInit, OnModuleDestroy {
       await this.dataSource.query(
         `
           INSERT INTO rider_locations (
-            rider_id, master_order_id, geom, recorded_at, eta_minutes, distance_km, eta_provider
-          ) VALUES ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326), $5, $6, $7, $8)
+            rider_id, master_order_id, geom, recorded_at, eta_minutes, distance_km, eta_provider, source
+          ) VALUES ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326), $5, $6, $7, $8, 'nav_naija')
         `,
         [
           rider.id,

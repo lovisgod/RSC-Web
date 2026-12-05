@@ -1,8 +1,15 @@
-import { ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
 
 import type { AuthenticatedUser } from "../auth/authenticated-user";
+import type { ApplicationConfig } from "../config/configuration";
 import { Customer } from "../auth/customer.entity";
 import { CustomerStatus } from "../auth/customer-status.enum";
 import { UserRole } from "../auth/user-role.enum";
@@ -12,6 +19,18 @@ import { RealtimeService } from "../realtime/realtime.service";
 import type { UpdateRiderAvailabilityDto } from "./dto/rider-availability.dto";
 import type { RecordRiderLocationDto, RiderDeliveriesQueryDto } from "./dto/rider-location.dto";
 import { RiderLocation } from "./rider-location.entity";
+
+export interface RiderTrackerLocation {
+  riderId: string;
+  masterOrderId: string | null;
+  latitude: number;
+  longitude: number;
+  recordedAt: Date;
+  etaMinutes: number | null;
+  distanceKm: number | null;
+  etaProvider: "google" | "osrm" | null;
+  source: "nav_naija";
+}
 
 const RIDER_STATUS_AVAILABLE = "AVAILABLE";
 const RIDER_STATUS_UNAVAILABLE = "UNAVAILABLE";
@@ -31,6 +50,7 @@ export class RidersService {
     @InjectRepository(RiderLocation)
     private readonly locations: Repository<RiderLocation>,
     private readonly dataSource: DataSource,
+    private readonly config: ConfigService<ApplicationConfig, true>,
     private readonly realtime: RealtimeService,
     private readonly orders: OrdersService,
   ) {}
@@ -43,6 +63,12 @@ export class RidersService {
       throw new ForbiddenException("Only riders can record rider locations");
     }
 
+    if (this.config.get("riderTracking", { infer: true }).provider === "nav_naija") {
+      throw new BadRequestException(
+        "Phone GPS reporting is disabled while NavNaija tracking is active",
+      );
+    }
+
     await this.ensureActiveRider(user.id);
 
     const masterOrderId = input.masterOrderId ?? (await this.findCurrentTrackableOrderId(user.id));
@@ -53,8 +79,8 @@ export class RidersService {
 
     const rows = await this.dataSource.query<RiderLocation[]>(
       `
-        INSERT INTO rider_locations (rider_id, master_order_id, geom)
-        VALUES ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326))
+        INSERT INTO rider_locations (rider_id, master_order_id, geom, source)
+        VALUES ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326), 'app')
         RETURNING id, rider_id AS "riderId", master_order_id AS "masterOrderId", ST_AsText(geom) AS geom,
           recorded_at AS "recordedAt", eta_minutes AS "etaMinutes", distance_km AS "distanceKm", eta_provider AS "etaProvider"
       `,
@@ -140,6 +166,34 @@ export class RidersService {
       order: { recordedAt: "DESC" },
       take: 100,
     });
+  }
+
+  async latestTrackerLocation(user: AuthenticatedUser): Promise<RiderTrackerLocation | null> {
+    if (user.role !== UserRole.RIDER) {
+      throw new ForbiddenException("Only riders can view rider tracker locations");
+    }
+
+    const rows = await this.dataSource.query<RiderTrackerLocation[]>(
+      `
+        SELECT
+          rider_id AS "riderId",
+          master_order_id AS "masterOrderId",
+          ST_Y(geom) AS "latitude",
+          ST_X(geom) AS "longitude",
+          recorded_at AS "recordedAt",
+          eta_minutes AS "etaMinutes",
+          distance_km AS "distanceKm",
+          eta_provider AS "etaProvider",
+          source
+        FROM rider_locations
+        WHERE rider_id = $1 AND source = 'nav_naija'
+        ORDER BY recorded_at DESC
+        LIMIT 1
+      `,
+      [user.id],
+    );
+
+    return rows[0] ?? null;
   }
 
   async updateAvailability(
