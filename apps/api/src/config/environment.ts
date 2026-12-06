@@ -263,7 +263,7 @@ const environmentSchema = Joi.object<Environment>({
   OPENCAGE_BASE_URL: Joi.string()
     .uri({ scheme: ["https"] })
     .default("https://api.opencagedata.com/geocode/v1/json"),
-  RIDER_TRACKING_PROVIDER: Joi.string().valid("app", "nav_naija").default("app"),
+  RIDER_TRACKING_PROVIDER: Joi.string().valid("app", "nav_naija").default("nav_naija"),
   NAV_NAIJA_BASE_URL: Joi.string()
     .uri({ scheme: ["https"] })
     .default("https://api.gpsiot.net"),

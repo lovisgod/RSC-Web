@@ -287,7 +287,7 @@ export default function configuration(): ApplicationConfig {
       },
     },
     riderTracking: {
-      provider: process.env.RIDER_TRACKING_PROVIDER === "nav_naija" ? "nav_naija" : "app",
+      provider: process.env.RIDER_TRACKING_PROVIDER === "app" ? "app" : "nav_naija",
       pollIntervalMs: Number(process.env.NAV_NAIJA_POLL_INTERVAL_MS ?? 15_000),
       staleAfterMs: Number(process.env.RIDER_TRACKING_STALE_AFTER_MS ?? 60_000),
       offlineAfterMs: Number(process.env.RIDER_TRACKING_OFFLINE_AFTER_MS ?? 180_000),
