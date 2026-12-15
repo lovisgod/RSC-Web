@@ -144,7 +144,7 @@ function HandoffVerifier({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-mono text-sm font-bold text-slate-900">
-                  #{matchedOrder.id.slice(-8).toUpperCase()}
+                  #{matchedOrder.masterOrderId.slice(0, 8).toUpperCase()}
                 </p>
                 <p className="mt-1 text-xs font-medium text-slate-500">
                   {DELIVERY_MODE_LABEL[matchedOrder.deliveryMode] ?? matchedOrder.deliveryMode} -{" "}

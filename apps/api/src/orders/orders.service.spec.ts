@@ -154,6 +154,12 @@ function createService(input: {
     notifications as unknown as NotificationsService,
     realtime as unknown as RealtimeService,
     piiCrypto as unknown as PiiCryptoService,
+    {
+      get: vi.fn().mockReturnValue({
+        provider: "app",
+        offlineAfterMs: 180_000,
+      }),
+    } as never,
   );
 
   return {

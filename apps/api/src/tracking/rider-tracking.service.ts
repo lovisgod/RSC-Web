@@ -205,7 +205,9 @@ export class RiderTrackingService implements OnModuleInit, OnModuleDestroy {
         LEFT JOIN LATERAL (
           SELECT recorded_at
           FROM rider_locations
-          WHERE rider_id = mo.rider_id AND master_order_id = mo.id
+          WHERE rider_id = mo.rider_id
+            AND master_order_id = mo.id
+            AND source = 'nav_naija'
           ORDER BY recorded_at DESC
           LIMIT 1
         ) latest ON TRUE

@@ -71,13 +71,15 @@ export function ReceiptPreviewModal({
 
             <dl className="space-y-1 text-xs">
               <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">Sub-order</dt>
-                <dd className="font-bold">#{receipt.orderId.slice(-8).toUpperCase()}</dd>
+                <dt className="text-slate-500">Order</dt>
+                <dd className="font-bold">
+                  #{(receipt.masterOrderId ?? receipt.orderId).slice(0, 8).toUpperCase()}
+                </dd>
               </div>
               {receipt.masterOrderId && (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-slate-500">Master</dt>
-                  <dd className="font-bold">#{receipt.masterOrderId.slice(-8).toUpperCase()}</dd>
+                  <dt className="text-slate-500">Sub-order</dt>
+                  <dd className="font-bold">#{receipt.orderId.slice(0, 8).toUpperCase()}</dd>
                 </div>
               )}
               <div className="flex justify-between gap-3">

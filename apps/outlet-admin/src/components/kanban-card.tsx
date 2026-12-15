@@ -254,7 +254,7 @@ function CardShell({ order, isAdvancing, accentClass, rightSlot, children }: She
                 <GripVertical size={13} aria-hidden="true" />
               </button>
               <span className="font-mono text-xs font-bold text-slate-800">
-                #{order.id.slice(-8).toUpperCase()}
+                #{order.masterOrderId.slice(0, 8).toUpperCase()}
               </span>
             </div>
             <div className="shrink-0">

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
+import { ConfigService } from "@nestjs/config";
 import { DataSource, In, Repository } from "typeorm";
 
 import type { AuthenticatedUser } from "../auth/authenticated-user";
@@ -16,6 +17,7 @@ import { RealtimeService } from "../realtime/realtime.service";
 import type { InitiatePaymentDto } from "../payments/dto/payment.dto";
 import { PaymentsService } from "../payments/payments.service";
 import { PiiCryptoService } from "../common/security/pii-crypto.service";
+import type { ApplicationConfig } from "../config/configuration";
 import { MasterOrder } from "./master-order.entity";
 import { OrderLineItem } from "./order-line-item.entity";
 import { MasterOrderStatus, SubOrderStatus } from "./order-status.enum";
@@ -43,6 +45,7 @@ export interface LatestLocation {
   etaMinutes: number | null;
   distanceKm: number | null;
   etaProvider: "google" | "osrm" | null;
+  source?: "app" | "nav_naija";
 }
 
 export interface AdminOrderListResult {
@@ -138,6 +141,7 @@ export class OrdersService {
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
     private readonly piiCrypto: PiiCryptoService,
+    private readonly config: ConfigService<ApplicationConfig, true>,
   ) {}
 
   async listMine(
@@ -1432,7 +1436,7 @@ export class OrdersService {
       throw new BadRequestException("Riders can only be assigned to delivery orders");
     }
 
-    const params: Array<string | string[]> = [
+    const params: unknown[] = [
       [MasterOrderStatus.DELIVERED, MasterOrderStatus.CANCELLED],
       ["AVAILABLE", "ACTIVE"],
     ];
@@ -1460,6 +1464,22 @@ export class OrdersService {
       excludedRiderFilter = `AND u.id <> ALL($${params.length}::uuid[])`;
     }
 
+    const tracking = this.config.get("riderTracking", { infer: true });
+    const trackingProviderParam = params.length + 1;
+    const trackingCutoffParam = params.length + 2;
+    const trackingEligibility = `
+          AND (
+            $${trackingProviderParam}::text = 'app'
+            OR EXISTS (
+              SELECT 1
+              FROM rider_locations tracker_locations
+              WHERE tracker_locations.rider_id = u.id
+                AND tracker_locations.source = 'nav_naija'
+                AND tracker_locations.recorded_at >= $${trackingCutoffParam}
+            )
+          )`;
+    params.push(tracking.provider, new Date(Date.now() - tracking.offlineAfterMs));
+
     const rows = await this.dataSource.query<FairAvailableRiderRow[]>(
       `
         SELECT
@@ -1477,6 +1497,7 @@ export class OrdersService {
           AND u.deleted_at IS NULL
           ${outletFilter}
           ${excludedRiderFilter}
+          ${trackingEligibility}
           AND NOT EXISTS (
             SELECT 1
             FROM master_orders active_orders
@@ -1636,9 +1657,11 @@ export class OrdersService {
           recorded_at AS "recordedAt",
           eta_minutes AS "etaMinutes",
           distance_km AS "distanceKm",
-          eta_provider AS "etaProvider"
+          eta_provider AS "etaProvider",
+          source
         FROM rider_locations
         WHERE master_order_id = $1
+          AND source = 'nav_naija'
         ORDER BY recorded_at DESC
         LIMIT 1
       `,

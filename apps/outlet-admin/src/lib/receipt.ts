@@ -34,7 +34,7 @@ export function buildReceiptFromSubOrder(order: PosSubOrder): ReceiptPrintInput 
     receiptId: `${order.id}:${Date.now()}`,
     orderId: order.id,
     masterOrderId: order.masterOrderId,
-    title: `Order #${order.id.slice(-8).toUpperCase()}`,
+    title: `Order #${order.masterOrderId.slice(0, 8).toUpperCase()}`,
     orderCode: order.pickupCode ?? order.deliveryCode,
     deliveryMode,
     printedAt: new Date().toISOString(),
