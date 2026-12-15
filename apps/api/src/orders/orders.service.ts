@@ -431,6 +431,10 @@ export class OrdersService {
       throw new ForbiddenException("Only riders can receive rider assignments");
     }
 
+    if (!(await this.hasFreshTrackerLocation(rider.id))) {
+      return null;
+    }
+
     const candidate = await this.findOldestReadyUnassignedOrderForRider(rider.id, rider.outletId);
     if (!candidate) {
       return null;
@@ -456,6 +460,28 @@ export class OrdersService {
     });
 
     return assignment;
+  }
+
+  private async hasFreshTrackerLocation(riderId: string): Promise<boolean> {
+    const tracking = this.config.get("riderTracking", { infer: true });
+    if (tracking.provider === "app") {
+      return true;
+    }
+
+    const rows = await this.dataSource.query<Array<{ recordedAt: Date }>>(
+      `
+        SELECT recorded_at AS "recordedAt"
+        FROM rider_locations
+        WHERE rider_id = $1
+          AND source = 'nav_naija'
+          AND recorded_at >= $2
+        ORDER BY recorded_at DESC
+        LIMIT 1
+      `,
+      [riderId, new Date(Date.now() - tracking.offlineAfterMs)],
+    );
+
+    return rows.length > 0;
   }
 
   async listAssignedDispatches(user: AuthenticatedUser): Promise<RiderDispatch[]> {
