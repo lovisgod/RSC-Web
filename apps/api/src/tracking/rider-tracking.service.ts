@@ -139,13 +139,14 @@ export class RiderTrackingService implements OnModuleInit, OnModuleDestroy {
             )
           : null;
       const recordedAt = parseTrackerDate(device.GPSDateTime);
+      if (!recordedAt || recordedAt.getTime() > Date.now() + 60_000) continue;
       const masterOrderId = order?.id ?? null;
 
       const rows = await this.dataSource.query<Array<{ recordedAt: Date }>>(
         `
           SELECT recorded_at AS "recordedAt"
           FROM rider_locations
-          WHERE rider_id = $1
+          WHERE rider_id = $1 AND source = 'nav_naija'
           ORDER BY recorded_at DESC
           LIMIT 1
         `,
@@ -449,7 +450,9 @@ function normalizeAssetName(value: string): string {
     .replaceAll(/[^A-Z0-9]/g, "");
 }
 
-function parseTrackerDate(value: string | undefined): Date {
-  const parsed = value ? new Date(value) : new Date();
-  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+export function parseTrackerDate(value: string | undefined): Date | null {
+  if (!value) return null;
+  const timestamp = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`;
+  const parsed = new Date(timestamp);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
