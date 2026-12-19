@@ -1,4 +1,4 @@
-import { ForbiddenException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import type { DataSource, Repository } from "typeorm";
 import { describe, expect, it, vi } from "vitest";
 
@@ -238,6 +238,100 @@ describe(OrdersService.name, () => {
     expect(realtime.emitOrderStatusUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ status: MasterOrderStatus.DELIVERED }),
     );
+  });
+
+  it("rejects a delivery code used with a different master order", async () => {
+    const order = Object.assign(new MasterOrder(), {
+      id: "d9e5bed7-0736-4e3c-b442-8af023791d2a",
+      riderId: riderUser.id,
+      deliveryCode: "654321",
+    });
+    const { service, subOrders } = createService({ orders: [order] });
+
+    await expect(service.completeDelivery(riderUser, order.id, { code: "140865" })).rejects.toThrow(
+      "Invalid delivery completion code",
+    );
+    expect(subOrders.save).not.toHaveBeenCalled();
+  });
+
+  it("rejects ambiguous ready pickup codes unless the sub-order is identified", async () => {
+    const order = Object.assign(new MasterOrder(), {
+      id: "3efb3233-b9d2-4861-8b8e-e1d847e48a84",
+      deliveryMode: "DELIVERY",
+      status: MasterOrderStatus.READY,
+    });
+    const first = Object.assign(new SubOrder(), {
+      id: "05a768ea-2f1d-4f5f-973e-122ad9fa77d2",
+      masterOrderId: order.id,
+      outletId,
+      pickupCode: "123456",
+      status: SubOrderStatus.READY,
+    });
+    const second = Object.assign(new SubOrder(), {
+      id: "a785e358-64d8-40e9-881f-cc4a12be711d",
+      masterOrderId: order.id,
+      outletId,
+      pickupCode: "123456",
+      status: SubOrderStatus.READY,
+    });
+    const { service, subOrders } = createService({
+      adminOutletId: outletId,
+      orders: [order],
+      subOrders: [first, second],
+    });
+    subOrders.find.mockResolvedValueOnce([first, second]);
+
+    await expect(service.riderCollectSubOrderByCode(adminUser, { code: "123456" })).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(subOrders.save).not.toHaveBeenCalled();
+  });
+
+  it("dispatches only the selected ready sub-order when the pickup code is duplicated", async () => {
+    const order = Object.assign(new MasterOrder(), {
+      id: "3efb3233-b9d2-4861-8b8e-e1d847e48a84",
+      deliveryMode: "DELIVERY",
+      status: MasterOrderStatus.READY,
+      updatedAt: new Date("2026-12-19T20:00:00.000Z"),
+    });
+    const first = Object.assign(new SubOrder(), {
+      id: "05a768ea-2f1d-4f5f-973e-122ad9fa77d2",
+      masterOrderId: order.id,
+      outletId,
+      pickupCode: "123456",
+      status: SubOrderStatus.READY,
+    });
+    const second = Object.assign(new SubOrder(), {
+      id: "a785e358-64d8-40e9-881f-cc4a12be711d",
+      masterOrderId: order.id,
+      outletId,
+      pickupCode: "123456",
+      status: SubOrderStatus.READY,
+    });
+    const { service, subOrders } = createService({
+      adminOutletId: outletId,
+      orders: [order],
+      subOrders: [first, second],
+    });
+    subOrders.find.mockResolvedValueOnce([second]);
+
+    const result = await service.riderCollectSubOrderByCode(adminUser, {
+      code: "123456",
+      subOrderId: second.id,
+    });
+
+    expect(subOrders.find).toHaveBeenCalledWith({
+      where: {
+        outletId,
+        id: second.id,
+        pickupCode: "123456",
+        status: SubOrderStatus.READY,
+      },
+      take: 2,
+    });
+    expect(subOrders.save).toHaveBeenCalledWith(second);
+    expect(subOrders.save).not.toHaveBeenCalledWith(first);
+    expect(result.subOrderId).toBe(second.id);
   });
 
   it("delivers the fulfillable part of a mixed rejected delivery when rider completes delivery", async () => {

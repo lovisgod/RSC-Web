@@ -859,13 +859,22 @@ export class OrdersService {
       throw new ForbiddenException("Only admins can verify rider collection");
     }
 
-    const subOrder =
-      user.role === UserRole.ADMIN
-        ? await this.subOrders.findOneBy({
-            outletId: await this.requireAdminOutletId(user),
-            pickupCode: input.code,
-          })
-        : await this.subOrders.findOneBy({ pickupCode: input.code });
+    const outletId = user.role === UserRole.ADMIN ? await this.requireAdminOutletId(user) : null;
+    const matches = await this.subOrders.find({
+      where: {
+        ...(outletId ? { outletId } : {}),
+        ...(input.subOrderId ? { id: input.subOrderId } : {}),
+        pickupCode: input.code,
+        status: SubOrderStatus.READY,
+      },
+      take: 2,
+    });
+    if (matches.length > 1) {
+      throw new BadRequestException(
+        "Pickup code matches multiple ready orders; select the exact sub-order",
+      );
+    }
+    const subOrder = matches[0];
 
     if (!subOrder) {
       throw new NotFoundException("No order found for that pickup code");
@@ -881,6 +890,10 @@ export class OrdersService {
 
     if (!order) {
       throw new NotFoundException("Master order not found");
+    }
+
+    if (order.deliveryMode !== "DELIVERY") {
+      throw new BadRequestException("Rider collection requires a delivery order");
     }
 
     subOrder.status = SubOrderStatus.DISPATCHED;

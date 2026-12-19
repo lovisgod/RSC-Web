@@ -313,6 +313,7 @@ export const verifyTakeoutHandoff = (body: {
 /** Outlet-admin: rider arrives at counter and presents pickup code → marks sub-order DISPATCHED. */
 export const riderCollect = (body: {
   code: string;
+  subOrderId: string;
   note?: string;
 }): Promise<{
   collected: boolean;

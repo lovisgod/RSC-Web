@@ -182,6 +182,11 @@ export class RiderCollectSubOrderDto {
   @Matches(/^\d{6}$/)
   code!: string;
 
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  subOrderId?: string;
+
   @ApiPropertyOptional({ example: "Rider collected order" })
   @IsOptional()
   @IsString()

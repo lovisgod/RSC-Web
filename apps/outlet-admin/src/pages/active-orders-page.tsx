@@ -65,8 +65,9 @@ function HandoffVerifier({
   const [code, setCode] = useState("");
   const [submittingMode, setSubmittingMode] = useState<HandoffMode | null>(null);
   const queryClient = useQueryClient();
-  const matchedOrder =
-    code.length === 6 ? readyOrders.find((order) => order.pickupCode === code) : undefined;
+  const matchingOrders =
+    code.length === 6 ? readyOrders.filter((order) => order.pickupCode === code) : [];
+  const matchedOrder = matchingOrders.length === 1 ? matchingOrders[0] : undefined;
   const hasPickupCodes = readyOrders.some((order) => order.pickupCode);
 
   async function confirmHandoff(mode: HandoffMode) {
@@ -78,7 +79,7 @@ function HandoffVerifier({
       if (mode === "takeout") {
         await verifyTakeoutHandoff({ code });
       } else {
-        await riderCollect({ code });
+        await riderCollect({ code, subOrderId: matchedOrder.id });
       }
 
       toastBus.emit(copy.success, "success");
@@ -92,7 +93,8 @@ function HandoffVerifier({
   }
 
   const codeIsComplete = code.length === 6;
-  const notFound = codeIsComplete && hasPickupCodes && !matchedOrder;
+  const ambiguousCode = matchingOrders.length > 1;
+  const notFound = codeIsComplete && hasPickupCodes && matchingOrders.length === 0;
   const pickupCodesUnavailable = codeIsComplete && !hasPickupCodes;
   const matchedHandoffMode: HandoffMode | null = matchedOrder
     ? matchedOrder.deliveryMode === "TAKEOUT"
@@ -138,6 +140,13 @@ function HandoffVerifier({
           className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none transition focus:ring-2 focus:ring-emerald-400"
           aria-label="Pickup code"
         />
+
+        {ambiguousCode && (
+          <p role="alert" className="text-sm font-medium text-red-600">
+            This pickup code matches multiple ready orders. Contact support before releasing an
+            order.
+          </p>
+        )}
 
         {matchedOrder && (
           <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
