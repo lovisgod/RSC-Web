@@ -2,7 +2,7 @@ import { nigerianPhoneNumberSchema } from "@rsc/contracts";
 import { CssBrandLogo } from "@rsc/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
 import { PasswordInput } from "../components/password-input";
@@ -108,6 +108,10 @@ export function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             error={errors.password}
           />
+
+          <Link className="text-sm font-bold text-[var(--rsc-main)]" to="/forgot-password">
+            Forgot password?
+          </Link>
 
           {error && (
             <p

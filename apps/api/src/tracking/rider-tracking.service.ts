@@ -4,6 +4,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, type Repository } from "typeorm";
 
 import { UserRole } from "../auth/user-role.enum";
+import { OrdersService } from "../orders/orders.service";
 import type { ApplicationConfig } from "../config/configuration";
 import { NotificationsService } from "../notifications/notifications.service";
 import { RealtimeService } from "../realtime/realtime.service";
@@ -61,6 +62,7 @@ export class RiderTrackingService implements OnModuleInit, OnModuleDestroy {
     private readonly config: ConfigService<ApplicationConfig, true>,
     private readonly realtime: RealtimeService,
     private readonly routes: RouteEstimationService,
+    private readonly orders: OrdersService,
     private readonly notifications: NotificationsService,
     @InjectRepository(RiderTrackingIncident)
     private readonly incidents: Repository<RiderTrackingIncident>,
@@ -182,6 +184,22 @@ export class RiderTrackingService implements OnModuleInit, OnModuleDestroy {
     }
 
     await this.updateTrackingIncidents();
+    const idle = await this.dataSource.query<Array<{ id: string; outletId: string | null }>>(`
+      SELECT u.id, u.outlet_id AS "outletId" FROM users u
+      WHERE u.role = 'RIDER' AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
+        AND COALESCE(u.rider_status,'AVAILABLE') IN ('ACTIVE','AVAILABLE')
+        AND EXISTS (SELECT 1 FROM master_orders WHERE delivery_mode='DELIVERY' AND status IN ('READY','PARTIALLY_FULFILLED') AND rider_id IS NULL AND deleted_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM master_orders WHERE rider_id=u.id AND deleted_at IS NULL AND status NOT IN ('DELIVERED','CANCELLED'))
+      ORDER BY u.id`);
+    for (const rider of idle) {
+      try {
+        await this.orders.assignOldestReadyOrderToRider({ ...rider, role: UserRole.RIDER });
+      } catch (error) {
+        this.logger.warn(
+          `Ready order assignment retry failed: ${error instanceof Error ? error.message : "unknown error"}`,
+        );
+      }
+    }
   }
 
   private async updateTrackingIncidents(): Promise<void> {

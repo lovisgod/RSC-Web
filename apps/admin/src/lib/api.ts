@@ -618,6 +618,9 @@ export const createRider = (body: CreateRiderInput): Promise<RiderResult> =>
     riderResultSchema.parse(data),
   );
 
+export const assignReadyRider = (id: string, riderId: string) =>
+  patchReq(`/api/v1/orders/${id}/rider`, { riderId });
+
 export const listRiders = (outletId?: string): Promise<RiderAdmin[]> => {
   const qs = outletId ? `?outletId=${encodeURIComponent(outletId)}` : "";
   return get<unknown>(`/api/v1/users/riders${qs}`).then((data) =>

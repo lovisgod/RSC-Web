@@ -132,6 +132,11 @@ export class UpdateOrderStatusDto {
 }
 
 export class AssignOrderRiderDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  riderId?: string;
+
   @ApiPropertyOptional({ example: "Automatically assigned available rider" })
   @IsOptional()
   @IsString()

@@ -31,7 +31,20 @@ export const http = axios.create({
   headers: { Accept: "application/json" },
 });
 
-const PUBLIC_AUTH_ENDPOINTS = ["/api/v1/auth/login", "/api/v1/auth/refresh"];
+const PUBLIC_AUTH_ENDPOINTS = [
+  "/api/v1/auth/login",
+  "/api/v1/auth/refresh",
+  "/api/v1/auth/forgot-password",
+  "/api/v1/auth/reset-password",
+];
+export const forgotPassword = (body: { identifier: string }) =>
+  post<{ otpExpiresInSeconds: number }>("/api/v1/auth/forgot-password", body);
+export const resetPassword = (body: {
+  identifier: string;
+  newPassword: string;
+  emailCode?: string;
+  phoneCode?: string;
+}) => post("/api/v1/auth/reset-password", body);
 
 let isRedirectingToLogin = false;
 let refreshPromise: Promise<void> | null = null;

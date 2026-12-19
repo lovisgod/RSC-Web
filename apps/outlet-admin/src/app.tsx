@@ -35,6 +35,8 @@ import { toastBus } from "./lib/toast-bus";
 import { ActiveOrdersPage } from "./pages/active-orders-page";
 import { EarningsPage } from "./pages/earnings-page";
 import { LoginPage } from "./pages/login-page";
+import { ForgotPasswordPage } from "./pages/forgot-password-page";
+import { ResetPasswordPage } from "./pages/reset-password-page";
 import { MenuPage } from "./pages/menu-page";
 import { SettingsPage } from "./pages/settings-page";
 
@@ -413,6 +415,8 @@ export function App() {
     <>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<ProtectedShell />}>
           <Route index element={<ActiveOrdersPage />} />
           <Route path="menu" element={<MenuPage />} />

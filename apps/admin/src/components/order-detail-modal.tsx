@@ -1,11 +1,17 @@
 import { Button, formatNaira } from "@rsc/ui";
 import type { OutletSummary } from "@rsc/contracts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, X } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
-import { processPaymentRefund, type AdminOrderItem } from "../lib/api";
+import {
+  processPaymentRefund,
+  assignReadyRider,
+  listRiders,
+  type AdminOrderItem,
+} from "../lib/api";
+import { authStore } from "../stores/auth-store";
 import { orderStatusClass } from "../lib/order-status";
 import { toastBus } from "../lib/toast-bus";
 
@@ -64,6 +70,26 @@ const SUB_ORDER_STATUS_LABELS: Record<string, string> = {
 export function OrderDetailModal({ item, outletById, onClose }: Props) {
   const { order, subOrders, lineItems } = item;
   const queryClient = useQueryClient();
+  const canAssign =
+    authStore.getUser()?.role === "SUPER_ADMIN" &&
+    order.deliveryMode === "DELIVERY" &&
+    !order.riderId &&
+    ["READY", "PARTIALLY_FULFILLED"].includes(order.status);
+  const [selected, setSelected] = useState("");
+  const riders = useQuery({
+    queryKey: ["admin", "dispatch-riders"],
+    queryFn: () => listRiders(),
+    enabled: canAssign,
+  });
+  const assignment = useMutation({
+    mutationFn: () => assignReadyRider(order.id, selected),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "orders"] });
+      toastBus.emit("Rider assigned", "success");
+      onClose();
+    },
+    onError: (err: Error) => toastBus.emit(err.message, "error"),
+  });
   const refundMutation = useMutation({
     mutationFn: () => {
       if (!order.paymentReference) {
@@ -144,6 +170,27 @@ export function OrderDetailModal({ item, outletById, onClose }: Props) {
 
         {/* ── Body ─────────────────────────────────────────── */}
         <div className="modal__body order-modal__body">
+          {canAssign && (
+            <div>
+              <label>
+                Rider{" "}
+                <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+                  <option value="">Select a rider</option>
+                  {riders.data?.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} {r.plateNumber}
+                    </option>
+                  ))}
+                </select>
+              </label>{" "}
+              <Button
+                disabled={!selected || assignment.isPending}
+                onClick={() => assignment.mutate()}
+              >
+                Assign rider
+              </Button>
+            </div>
+          )}
           {/* Meta row */}
           <div className="order-modal__meta">
             <div className="order-modal__meta-item">

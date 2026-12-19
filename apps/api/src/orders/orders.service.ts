@@ -383,9 +383,9 @@ export class OrdersService {
     order.status = input.status;
     await this.masterOrders.save(order);
 
-    await this.autoAssignRiderIfReady(order, user);
     await this.recordStatusEvent(order, user.id, input.note ?? null);
     await this.notifyOrderStatus(order);
+    await this.autoAssignRiderIfReady(order, user);
     this.realtime.emitOrderStatusUpdate({
       masterOrderId: order.id,
       customerId: order.customerId,
@@ -409,9 +409,10 @@ export class OrdersService {
     await this.assignFairRider(
       user,
       order,
-      input.note ?? "Available rider assigned fairly",
+      input.note ?? "Available rider assigned by admin",
       [],
       true,
+      input.riderId,
     );
     this.realtime.emitOrderStatusUpdate({
       masterOrderId: order.id,
@@ -425,7 +426,8 @@ export class OrdersService {
   }
 
   async assignOldestReadyOrderToRider(
-    rider: AuthenticatedUser & { outletId?: string | null },
+    rider: Pick<AuthenticatedUser, "id" | "role"> &
+      Partial<AuthenticatedUser> & { outletId?: string | null },
   ): Promise<{ riderId: string; dispatch: RiderDispatch } | null> {
     if (rider.role !== UserRole.RIDER) {
       throw new ForbiddenException("Only riders can receive rider assignments");
@@ -722,8 +724,8 @@ export class OrdersService {
         ? `Rejection Reason: ${input.rejectionReason}`
         : (input.note ?? null);
     await this.recordStatusEvent(order, user.id, eventNote, subOrder);
-    await this.autoAssignRiderIfReady(order, user);
     await this.notifyOrderStatus(order);
+    await this.autoAssignRiderIfReady(order, user);
     this.realtime.emitOrderStatusUpdate({
       masterOrderId: order.id,
       customerId: order.customerId,
@@ -1230,11 +1232,12 @@ export class OrdersService {
     note: string,
     excludedRiderIds: string[] = [],
     throwWhenUnavailable = true,
+    selectedRiderId?: string,
   ): Promise<{ riderId: string; dispatch: RiderDispatch } | null> {
     let rider: FairAvailableRiderRow;
 
     try {
-      rider = await this.findFairAvailableRider(actor, order, excludedRiderIds);
+      rider = await this.findFairAvailableRider(actor, order, excludedRiderIds, selectedRiderId);
     } catch (error) {
       if (!throwWhenUnavailable && error instanceof NotFoundException) {
         return null;
@@ -1247,13 +1250,26 @@ export class OrdersService {
   }
 
   private async assignSelectedRider(
-    actor: AuthenticatedUser,
+    actor: Pick<AuthenticatedUser, "id">,
     order: MasterOrder,
     rider: FairAvailableRiderRow,
     note: string,
   ): Promise<{ riderId: string; dispatch: RiderDispatch }> {
+    const claimed = await this.dataSource.transaction(async (manager) => {
+      await manager.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [rider.id]);
+      const rows: Array<{ id: string }> = await manager.query(
+        `
+        WITH claimed AS (UPDATE master_orders SET rider_id = $1, updated_at = NOW()
+        WHERE id = $2 AND rider_id IS NULL AND deleted_at IS NULL
+          AND status NOT IN ('DELIVERED','CANCELLED')
+          AND NOT EXISTS (SELECT 1 FROM master_orders WHERE rider_id = $1 AND deleted_at IS NULL AND status NOT IN ('DELIVERED','CANCELLED'))
+        RETURNING id) SELECT id FROM claimed`,
+        [rider.id, order.id],
+      );
+      return rows.length > 0;
+    });
+    if (!claimed) throw new BadRequestException("Order or rider is no longer available");
     order.riderId = rider.id;
-    await this.masterOrders.save(order);
     await this.recordStatusEvent(
       order,
       actor.id,
@@ -1457,6 +1473,7 @@ export class OrdersService {
     user: AuthenticatedUser,
     order: MasterOrder,
     excludedRiderIds: string[] = [],
+    selectedRiderId?: string,
   ): Promise<FairAvailableRiderRow> {
     if (order.deliveryMode !== "DELIVERY") {
       throw new BadRequestException("Riders can only be assigned to delivery orders");
@@ -1491,6 +1508,14 @@ export class OrdersService {
     }
 
     const tracking = this.config.get("riderTracking", { infer: true });
+    if (selectedRiderId) {
+      if (user.role !== UserRole.SUPER_ADMIN)
+        throw new ForbiddenException("Only super admins can select a rider");
+      params.push(selectedRiderId);
+      excludedRiderFilter += ` AND u.id = $${params.length}`;
+    }
+    params.push(order.id);
+    const rejectionFilter = `AND NOT EXISTS (SELECT 1 FROM order_rider_rejections r WHERE r.rider_id = u.id AND r.order_id = $${params.length})`;
     const trackingProviderParam = params.length + 1;
     const trackingCutoffParam = params.length + 2;
     const trackingEligibility = `
@@ -1524,6 +1549,7 @@ export class OrdersService {
           ${outletFilter}
           ${excludedRiderFilter}
           ${trackingEligibility}
+          ${rejectionFilter}
           AND NOT EXISTS (
             SELECT 1
             FROM master_orders active_orders
@@ -1652,10 +1678,22 @@ export class OrdersService {
       recipientId: order.customerId,
       recipientRole: UserRole.CUSTOMER,
       type: "ORDER_STATUS",
-      title: "Order status updated",
+      title:
+        order.status === MasterOrderStatus.READY ? "Your order is ready" : "Order status updated",
+      data: { masterOrderId: order.id, status: order.status },
       body: `Your order is now ${order.status.replaceAll("_", " ").toLowerCase()}.`,
     });
 
+    if (order.status === MasterOrderStatus.READY && order.riderId) {
+      await this.notifications.createAndPush({
+        recipientId: order.riderId,
+        recipientRole: UserRole.RIDER,
+        type: "ORDER_STATUS",
+        title: "Order ready for pickup",
+        body: "The kitchens have finished preparing your assigned order.",
+        data: { masterOrderId: order.id, deepLink: `rsc://rider/dispatch/${order.id}` },
+      });
+    }
     if (order.status === MasterOrderStatus.OUT_FOR_DELIVERY && order.riderId) {
       await this.notifications.createAndPush({
         recipientId: order.riderId,

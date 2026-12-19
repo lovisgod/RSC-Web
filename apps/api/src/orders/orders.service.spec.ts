@@ -124,7 +124,9 @@ function createService(input: {
   const realtime = {
     emitOrderStatusUpdate: vi.fn(),
   };
+  const claim = { query: vi.fn().mockResolvedValue([{ id: "claimed" }]) };
   const dataSource = {
+    transaction: vi.fn((fn: (manager: typeof claim) => Promise<boolean>) => fn(claim)),
     query: vi.fn((sql: string) =>
       Promise.resolve(sql.includes("FROM users u") ? (input.availableRiders ?? []) : []),
     ),
@@ -661,7 +663,8 @@ describe(OrdersService.name, () => {
     await service.assignRider(adminUser, order.id, {});
 
     expect(order.riderId).toBe(riderId);
-    expect(masterOrders.save).toHaveBeenCalledWith(order);
+    expect(masterOrders.save).not.toHaveBeenCalled();
+    expect(dataSource.transaction).toHaveBeenCalledOnce();
     expect(notifications.createAndPush).toHaveBeenCalledWith(
       expect.objectContaining({
         recipientId: riderId,
@@ -708,6 +711,13 @@ describe(OrdersService.name, () => {
     });
 
     expect(order.status).toBe(MasterOrderStatus.READY);
+    expect(notifications.createAndPush).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: order.customerId,
+        title: "Your order is ready",
+        data: { masterOrderId: order.id, status: "READY" },
+      }),
+    );
     expect(order.riderId).toBe(riderId);
     expect(notifications.createAndPush).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1004,7 +1014,8 @@ describe(OrdersService.name, () => {
       }),
     );
     expect(order.riderId).toBe(replacementRiderId);
-    expect(masterOrders.save).toHaveBeenCalledTimes(2);
+    expect(masterOrders.save).toHaveBeenCalledTimes(1);
+    expect(dataSource.transaction).toHaveBeenCalledOnce();
     expect(masterOrders.save).toHaveBeenCalledWith(
       expect.objectContaining({ riderId: replacementRiderId }),
     );
