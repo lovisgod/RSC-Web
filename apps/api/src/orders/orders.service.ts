@@ -794,7 +794,7 @@ export class OrdersService {
 
   /**
    * Outlet-admin verifies a customer walk-in pickup.
-   * Finds the READY sub-order for this outlet matching the code → COLLECTED.
+   * Verifies the selected READY sub-order and code before marking it COLLECTED.
    */
   async verifyOutletHandoff(user: AuthenticatedUser, input: VerifyPickupCodeDto) {
     if (user.role !== UserRole.ADMIN) {
@@ -802,7 +802,14 @@ export class OrdersService {
     }
 
     const outletId = await this.requireAdminOutletId(user);
-    const subOrder = await this.subOrders.findOneBy({ outletId, pickupCode: input.code });
+    if (!input.subOrderId) {
+      throw new BadRequestException("Select the exact sub-order before verifying pickup");
+    }
+    const subOrder = await this.subOrders.findOneBy({
+      id: input.subOrderId,
+      outletId,
+      pickupCode: input.code,
+    });
 
     if (!subOrder) {
       throw new NotFoundException("No order found for that pickup code");
@@ -818,6 +825,10 @@ export class OrdersService {
 
     if (!order) {
       throw new NotFoundException("Master order not found");
+    }
+
+    if (order.deliveryMode !== "TAKEOUT") {
+      throw new BadRequestException("Customer pickup requires a takeout order");
     }
 
     subOrder.status = SubOrderStatus.COLLECTED;
@@ -851,7 +862,7 @@ export class OrdersService {
 
   /**
    * Outlet-admin verifies a rider arriving to collect an order.
-   * Finds the READY sub-order for this outlet matching the code → DISPATCHED.
+   * Verifies the selected READY sub-order and code before marking it DISPATCHED.
    * Master order becomes OUT_FOR_DELIVERY when all non-rejected sub-orders are dispatched/collected.
    */
   async riderCollectSubOrderByCode(user: AuthenticatedUser, input: RiderCollectSubOrderDto) {
@@ -859,22 +870,15 @@ export class OrdersService {
       throw new ForbiddenException("Only admins can verify rider collection");
     }
 
-    const outletId = user.role === UserRole.ADMIN ? await this.requireAdminOutletId(user) : null;
-    const matches = await this.subOrders.find({
-      where: {
-        ...(outletId ? { outletId } : {}),
-        ...(input.subOrderId ? { id: input.subOrderId } : {}),
-        pickupCode: input.code,
-        status: SubOrderStatus.READY,
-      },
-      take: 2,
-    });
-    if (matches.length > 1) {
-      throw new BadRequestException(
-        "Pickup code matches multiple ready orders; select the exact sub-order",
-      );
+    if (!input.subOrderId) {
+      throw new BadRequestException("Select the exact sub-order before verifying rider collection");
     }
-    const subOrder = matches[0];
+    const outletId = user.role === UserRole.ADMIN ? await this.requireAdminOutletId(user) : null;
+    const subOrder = await this.subOrders.findOneBy({
+      id: input.subOrderId,
+      ...(outletId ? { outletId } : {}),
+      pickupCode: input.code,
+    });
 
     if (!subOrder) {
       throw new NotFoundException("No order found for that pickup code");

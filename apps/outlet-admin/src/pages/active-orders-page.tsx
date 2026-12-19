@@ -63,11 +63,12 @@ function HandoffVerifier({
   readyOrders: PosSubOrder[];
 }) {
   const [code, setCode] = useState("");
+  const [selectedSubOrderId, setSelectedSubOrderId] = useState("");
   const [submittingMode, setSubmittingMode] = useState<HandoffMode | null>(null);
   const queryClient = useQueryClient();
-  const matchingOrders =
-    code.length === 6 ? readyOrders.filter((order) => order.pickupCode === code) : [];
-  const matchedOrder = matchingOrders.length === 1 ? matchingOrders[0] : undefined;
+  const selectedOrder = readyOrders.find((order) => order.id === selectedSubOrderId);
+  const matchedOrder =
+    code.length === 6 && selectedOrder?.pickupCode === code ? selectedOrder : undefined;
   const hasPickupCodes = readyOrders.some((order) => order.pickupCode);
 
   async function confirmHandoff(mode: HandoffMode) {
@@ -77,13 +78,14 @@ function HandoffVerifier({
     setSubmittingMode(mode);
     try {
       if (mode === "takeout") {
-        await verifyTakeoutHandoff({ code });
+        await verifyTakeoutHandoff({ code, subOrderId: matchedOrder.id });
       } else {
         await riderCollect({ code, subOrderId: matchedOrder.id });
       }
 
       toastBus.emit(copy.success, "success");
       setCode("");
+      setSelectedSubOrderId("");
       await queryClient.invalidateQueries({ queryKey: outletAdminKeys.orders(outletId) });
     } catch (err) {
       toastBus.emit(err instanceof Error ? err.message : "Invalid code", "error");
@@ -93,8 +95,7 @@ function HandoffVerifier({
   }
 
   const codeIsComplete = code.length === 6;
-  const ambiguousCode = matchingOrders.length > 1;
-  const notFound = codeIsComplete && hasPickupCodes && matchingOrders.length === 0;
+  const notFound = codeIsComplete && Boolean(selectedOrder) && !matchedOrder;
   const pickupCodesUnavailable = codeIsComplete && !hasPickupCodes;
   const matchedHandoffMode: HandoffMode | null = matchedOrder
     ? matchedOrder.deliveryMode === "TAKEOUT"
@@ -118,13 +119,34 @@ function HandoffVerifier({
           <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
             Code verification
           </p>
-          <p className="mt-0.5 truncate text-xs text-slate-400">
-            Enter the pickup code first; confirm only after the matching sub-order card appears.
+          <p className="mt-0.5 text-xs text-slate-400">
+            Select the rider's order, then verify its pickup code.
           </p>
         </div>
       </div>
 
       <div className="space-y-3">
+        <label className="sr-only" htmlFor="handoff-order">
+          Order for handoff
+        </label>
+        <select
+          id="handoff-order"
+          value={selectedSubOrderId}
+          onChange={(event) => {
+            setSelectedSubOrderId(event.target.value);
+            setCode("");
+          }}
+          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400"
+          aria-label="Order for handoff"
+        >
+          <option value="">Select order</option>
+          {readyOrders.map((order) => (
+            <option key={order.id} value={order.id}>
+              #{order.masterOrderId.slice(0, 8).toUpperCase()} -{" "}
+              {DELIVERY_MODE_LABEL[order.deliveryMode] ?? order.deliveryMode}
+            </option>
+          ))}
+        </select>
         <label className="sr-only" htmlFor="handoff-code">
           Pickup code
         </label>
@@ -139,14 +161,8 @@ function HandoffVerifier({
           onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
           className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none transition focus:ring-2 focus:ring-emerald-400"
           aria-label="Pickup code"
+          disabled={!selectedOrder}
         />
-
-        {ambiguousCode && (
-          <p role="alert" className="text-sm font-medium text-red-600">
-            This pickup code matches multiple ready orders. Contact support before releasing an
-            order.
-          </p>
-        )}
 
         {matchedOrder && (
           <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
@@ -206,8 +222,8 @@ function HandoffVerifier({
         )}
 
         {notFound && (
-          <p className="text-xs font-medium text-red-500">
-            No ready sub-order in this outlet matches that pickup code.
+          <p role="alert" className="text-xs font-medium text-red-500">
+            This pickup code does not belong to the selected order. Do not release it.
           </p>
         )}
 

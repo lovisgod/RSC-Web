@@ -10,6 +10,7 @@ import { Outlet } from "../outlets/outlet.entity";
 import type { PaymentsService } from "../payments/payments.service";
 import type { RealtimeService } from "../realtime/realtime.service";
 import { MasterOrder } from "./master-order.entity";
+import type { RiderCollectSubOrderDto } from "./dto/orders.dto";
 import { OrderLineItem } from "./order-line-item.entity";
 import { MasterOrderStatus, SubOrderStatus } from "./order-status.enum";
 import type { OrderRiderRejection } from "./order-rider-rejection.entity";
@@ -254,7 +255,7 @@ describe(OrdersService.name, () => {
     expect(subOrders.save).not.toHaveBeenCalled();
   });
 
-  it("rejects ambiguous ready pickup codes unless the sub-order is identified", async () => {
+  it("requires an explicit sub-order before rider collection", async () => {
     const order = Object.assign(new MasterOrder(), {
       id: "3efb3233-b9d2-4861-8b8e-e1d847e48a84",
       deliveryMode: "DELIVERY",
@@ -279,11 +280,9 @@ describe(OrdersService.name, () => {
       orders: [order],
       subOrders: [first, second],
     });
-    subOrders.find.mockResolvedValueOnce([first, second]);
-
-    await expect(service.riderCollectSubOrderByCode(adminUser, { code: "123456" })).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service.riderCollectSubOrderByCode(adminUser, { code: "123456" } as RiderCollectSubOrderDto),
+    ).rejects.toThrow(BadRequestException);
     expect(subOrders.save).not.toHaveBeenCalled();
   });
 
@@ -313,25 +312,72 @@ describe(OrdersService.name, () => {
       orders: [order],
       subOrders: [first, second],
     });
-    subOrders.find.mockResolvedValueOnce([second]);
-
     const result = await service.riderCollectSubOrderByCode(adminUser, {
       code: "123456",
       subOrderId: second.id,
     });
 
-    expect(subOrders.find).toHaveBeenCalledWith({
-      where: {
-        outletId,
-        id: second.id,
-        pickupCode: "123456",
-        status: SubOrderStatus.READY,
-      },
-      take: 2,
+    expect(subOrders.findOneBy).toHaveBeenCalledWith({
+      outletId,
+      id: second.id,
+      pickupCode: "123456",
     });
     expect(subOrders.save).toHaveBeenCalledWith(second);
     expect(subOrders.save).not.toHaveBeenCalledWith(first);
     expect(result.subOrderId).toBe(second.id);
+  });
+
+  it("does not dispatch a selected order when its pickup code belongs to another order", async () => {
+    const selected = Object.assign(new SubOrder(), {
+      id: "05a768ea-2f1d-4f5f-973e-122ad9fa77d2",
+      masterOrderId: "cd7ca091-0000-4000-8000-000000000000",
+      outletId,
+      pickupCode: "111111",
+      status: SubOrderStatus.READY,
+    });
+    const other = Object.assign(new SubOrder(), {
+      id: "a785e358-64d8-40e9-881f-cc4a12be711d",
+      masterOrderId: "72acd79e-0000-4000-8000-000000000000",
+      outletId,
+      pickupCode: "844383",
+      status: SubOrderStatus.READY,
+    });
+    const { service, subOrders } = createService({
+      adminOutletId: outletId,
+      subOrders: [selected, other],
+    });
+
+    await expect(
+      service.riderCollectSubOrderByCode(adminUser, {
+        subOrderId: selected.id,
+        code: "844383",
+      }),
+    ).rejects.toThrow("No order found for that pickup code");
+    expect(subOrders.save).not.toHaveBeenCalled();
+  });
+
+  it("does not use the walk-in handoff route for a delivery order", async () => {
+    const order = Object.assign(new MasterOrder(), {
+      id: "cd7ca091-0000-4000-8000-000000000000",
+      deliveryMode: "DELIVERY",
+    });
+    const subOrder = Object.assign(new SubOrder(), {
+      id: "05a768ea-2f1d-4f5f-973e-122ad9fa77d2",
+      masterOrderId: order.id,
+      outletId,
+      pickupCode: "844383",
+      status: SubOrderStatus.READY,
+    });
+    const { service, subOrders } = createService({
+      adminOutletId: outletId,
+      orders: [order],
+      subOrders: [subOrder],
+    });
+
+    await expect(
+      service.verifyOutletHandoff(adminUser, { subOrderId: subOrder.id, code: "844383" }),
+    ).rejects.toThrow("Customer pickup requires a takeout order");
+    expect(subOrders.save).not.toHaveBeenCalled();
   });
 
   it("delivers the fulfillable part of a mixed rejected delivery when rider completes delivery", async () => {

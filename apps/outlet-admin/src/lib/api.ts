@@ -303,6 +303,7 @@ export const uploadImage = (file: File): Promise<UploadedImage> => {
 /** Outlet-admin: customer walks in and presents their pickup code → marks sub-order COLLECTED. */
 export const verifyTakeoutHandoff = (body: {
   code: string;
+  subOrderId: string;
 }): Promise<{
   verified: boolean;
   subOrderId: string;

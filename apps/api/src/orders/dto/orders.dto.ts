@@ -173,6 +173,10 @@ export class VerifyPickupCodeDto {
   @IsString()
   @Matches(/^\d{6}$/)
   code!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  subOrderId!: string;
 }
 
 /** Outlet-admin enters the sub-order's pickup code when a rider arrives to collect. */
@@ -182,10 +186,9 @@ export class RiderCollectSubOrderDto {
   @Matches(/^\d{6}$/)
   code!: string;
 
-  @ApiPropertyOptional({ format: "uuid" })
-  @IsOptional()
+  @ApiProperty({ format: "uuid" })
   @IsUUID()
-  subOrderId?: string;
+  subOrderId!: string;
 
   @ApiPropertyOptional({ example: "Rider collected order" })
   @IsOptional()
