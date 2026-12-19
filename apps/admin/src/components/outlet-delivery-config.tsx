@@ -345,7 +345,6 @@ function OutletDeliveryForm({ outlets, geofenceZones }: FormProps) {
               className="field-input"
               type="number"
               min={0}
-              step={50}
               value={flatFeeNaira}
               onChange={(e) => setFlatFeeNaira(e.target.value)}
               placeholder="e.g. 1500"
