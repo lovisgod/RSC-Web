@@ -792,6 +792,17 @@ export class OrdersService {
     return this.buildOrderDetail(order);
   }
 
+  private async requireUniqueReadyPickupCode(outletId: string, code: string, subOrderId: string) {
+    const candidates = await this.subOrders.find({
+      where: { outletId, pickupCode: code, status: SubOrderStatus.READY },
+      take: 2,
+    });
+
+    if (candidates.length !== 1 || candidates[0]?.id !== subOrderId) {
+      throw new BadRequestException("Pickup code does not identify one ready order at this outlet");
+    }
+  }
+
   /**
    * Outlet-admin verifies a customer walk-in pickup.
    * Verifies the selected READY sub-order and code before marking it COLLECTED.
@@ -830,6 +841,8 @@ export class OrdersService {
     if (order.deliveryMode !== "TAKEOUT") {
       throw new BadRequestException("Customer pickup requires a takeout order");
     }
+
+    await this.requireUniqueReadyPickupCode(outletId, input.code, subOrder.id);
 
     subOrder.status = SubOrderStatus.COLLECTED;
     await this.subOrders.save(subOrder);
@@ -898,6 +911,10 @@ export class OrdersService {
 
     if (order.deliveryMode !== "DELIVERY") {
       throw new BadRequestException("Rider collection requires a delivery order");
+    }
+
+    if (outletId) {
+      await this.requireUniqueReadyPickupCode(outletId, input.code, subOrder.id);
     }
 
     subOrder.status = SubOrderStatus.DISPATCHED;

@@ -63,12 +63,11 @@ function HandoffVerifier({
   readyOrders: PosSubOrder[];
 }) {
   const [code, setCode] = useState("");
-  const [selectedSubOrderId, setSelectedSubOrderId] = useState("");
   const [submittingMode, setSubmittingMode] = useState<HandoffMode | null>(null);
   const queryClient = useQueryClient();
-  const selectedOrder = readyOrders.find((order) => order.id === selectedSubOrderId);
-  const matchedOrder =
-    code.length === 6 && selectedOrder?.pickupCode === code ? selectedOrder : undefined;
+  const codeIsComplete = /^\d{6}$/.test(code);
+  const matches = codeIsComplete ? readyOrders.filter((order) => order.pickupCode === code) : [];
+  const matchedOrder = matches.length === 1 ? matches[0] : undefined;
   const hasPickupCodes = readyOrders.some((order) => order.pickupCode);
 
   async function confirmHandoff(mode: HandoffMode) {
@@ -85,7 +84,6 @@ function HandoffVerifier({
 
       toastBus.emit(copy.success, "success");
       setCode("");
-      setSelectedSubOrderId("");
       await queryClient.invalidateQueries({ queryKey: outletAdminKeys.orders(outletId) });
     } catch (err) {
       toastBus.emit(err instanceof Error ? err.message : "Invalid code", "error");
@@ -94,8 +92,8 @@ function HandoffVerifier({
     }
   }
 
-  const codeIsComplete = code.length === 6;
-  const notFound = codeIsComplete && Boolean(selectedOrder) && !matchedOrder;
+  const notFound = codeIsComplete && hasPickupCodes && matches.length === 0;
+  const ambiguousCode = matches.length > 1;
   const pickupCodesUnavailable = codeIsComplete && !hasPickupCodes;
   const matchedHandoffMode: HandoffMode | null = matchedOrder
     ? matchedOrder.deliveryMode === "TAKEOUT"
@@ -120,33 +118,12 @@ function HandoffVerifier({
             Code verification
           </p>
           <p className="mt-0.5 text-xs text-slate-400">
-            Select the rider's order, then verify its pickup code.
+            Enter the pickup code. Confirm only after checking the matching order.
           </p>
         </div>
       </div>
 
       <div className="space-y-3">
-        <label className="sr-only" htmlFor="handoff-order">
-          Order for handoff
-        </label>
-        <select
-          id="handoff-order"
-          value={selectedSubOrderId}
-          onChange={(event) => {
-            setSelectedSubOrderId(event.target.value);
-            setCode("");
-          }}
-          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400"
-          aria-label="Order for handoff"
-        >
-          <option value="">Select order</option>
-          {readyOrders.map((order) => (
-            <option key={order.id} value={order.id}>
-              #{order.masterOrderId.slice(0, 8).toUpperCase()} -{" "}
-              {DELIVERY_MODE_LABEL[order.deliveryMode] ?? order.deliveryMode}
-            </option>
-          ))}
-        </select>
         <label className="sr-only" htmlFor="handoff-code">
           Pickup code
         </label>
@@ -161,7 +138,7 @@ function HandoffVerifier({
           onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
           className="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none transition focus:ring-2 focus:ring-emerald-400"
           aria-label="Pickup code"
-          disabled={!selectedOrder}
+          disabled={Boolean(submittingMode)}
         />
 
         {matchedOrder && (
@@ -223,15 +200,19 @@ function HandoffVerifier({
 
         {notFound && (
           <p role="alert" className="text-xs font-medium text-red-500">
-            This pickup code does not belong to the selected order. Do not release it.
+            No ready order at this outlet matches that pickup code. Do not release it.
+          </p>
+        )}
+
+        {ambiguousCode && (
+          <p role="alert" className="text-xs font-medium text-red-500">
+            This code matches more than one ready order. Do not release either order.
           </p>
         )}
 
         {pickupCodesUnavailable && (
           <p className="text-xs font-medium text-amber-600">
-            Pickup codes are not present in the outlet order list response, so the card cannot be
-            previewed before confirmation. The backend needs to expose a code lookup endpoint or
-            include pickupCode in admin sub-orders.
+            No pickup codes are available in the ready queue. Refresh before trying again.
           </p>
         )}
       </div>

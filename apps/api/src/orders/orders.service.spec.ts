@@ -9,6 +9,7 @@ import type { NotificationsService } from "../notifications/notifications.servic
 import { Outlet } from "../outlets/outlet.entity";
 import type { PaymentsService } from "../payments/payments.service";
 import type { RealtimeService } from "../realtime/realtime.service";
+import type { RiderCollectSubOrderDto } from "./dto/orders.dto";
 import { MasterOrder } from "./master-order.entity";
 import type { RiderCollectSubOrderDto } from "./dto/orders.dto";
 import { OrderLineItem } from "./order-line-item.entity";
@@ -101,7 +102,19 @@ function createService(input: {
     findBy: vi.fn().mockResolvedValue(input.outlets ?? []),
   };
   const subOrders = {
-    find: vi.fn().mockResolvedValue(input.subOrders ?? []),
+    find: vi.fn(({ where, take }: { where: Partial<SubOrder>; take?: number }) => {
+      const rows = input.subOrders ?? [];
+      if (where.pickupCode === undefined) return Promise.resolve(rows);
+      return Promise.resolve(
+        rows
+          .filter((subOrder) =>
+            Object.entries(where).every(
+              ([key, value]) => subOrder[key as keyof SubOrder] === value,
+            ),
+          )
+          .slice(0, take),
+      );
+    }),
     findOneBy: vi.fn((where: Partial<SubOrder>) =>
       Promise.resolve(
         (input.subOrders ?? []).find((subOrder) =>
@@ -286,7 +299,7 @@ describe(OrdersService.name, () => {
     expect(subOrders.save).not.toHaveBeenCalled();
   });
 
-  it("dispatches only the selected ready sub-order when the pickup code is duplicated", async () => {
+  it("dispatches the exact ready order when its pickup code uniquely matches", async () => {
     const order = Object.assign(new MasterOrder(), {
       id: "3efb3233-b9d2-4861-8b8e-e1d847e48a84",
       deliveryMode: "DELIVERY",
@@ -297,7 +310,7 @@ describe(OrdersService.name, () => {
       id: "05a768ea-2f1d-4f5f-973e-122ad9fa77d2",
       masterOrderId: order.id,
       outletId,
-      pickupCode: "123456",
+      pickupCode: "654321",
       status: SubOrderStatus.READY,
     });
     const second = Object.assign(new SubOrder(), {
@@ -325,6 +338,38 @@ describe(OrdersService.name, () => {
     expect(subOrders.save).toHaveBeenCalledWith(second);
     expect(subOrders.save).not.toHaveBeenCalledWith(first);
     expect(result.subOrderId).toBe(second.id);
+  });
+
+  it("does not dispatch either ready order when the outlet pickup code is ambiguous", async () => {
+    const order = Object.assign(new MasterOrder(), {
+      id: "3efb3233-b9d2-4861-8b8e-e1d847e48a84",
+      deliveryMode: "DELIVERY",
+      status: MasterOrderStatus.READY,
+      updatedAt: new Date("2026-12-19T20:00:00.000Z"),
+    });
+    const first = Object.assign(new SubOrder(), {
+      id: "05a768ea-2f1d-4f5f-973e-122ad9fa77d2",
+      masterOrderId: order.id,
+      outletId,
+      pickupCode: "123456",
+      status: SubOrderStatus.READY,
+    });
+    const second = Object.assign(new SubOrder(), {
+      id: "a785e358-64d8-40e9-881f-cc4a12be711d",
+      masterOrderId: order.id,
+      outletId,
+      pickupCode: "123456",
+      status: SubOrderStatus.READY,
+    });
+    const { service, subOrders } = createService({
+      adminOutletId: outletId,
+      orders: [order],
+      subOrders: [first, second],
+    });
+    await expect(
+      service.riderCollectSubOrderByCode(adminUser, { code: "123456", subOrderId: second.id }),
+    ).rejects.toThrow("Pickup code does not identify one ready order at this outlet");
+    expect(subOrders.save).not.toHaveBeenCalled();
   });
 
   it("does not dispatch a selected order when its pickup code belongs to another order", async () => {
