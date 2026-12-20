@@ -20,6 +20,7 @@ import { MasterOrder } from "../orders/master-order.entity";
 import { MasterOrderStatus } from "../orders/order-status.enum";
 import { SubOrder } from "../orders/sub-order.entity";
 import {
+  accountSessionRoom,
   orderRoom,
   outletRoom,
   platformAdminRoom,
@@ -69,8 +70,15 @@ export class RealtimeGateway {
     });
   }
 
-  handleConnection(): void {
-    // Authentication is completed by namespace middleware before the connection event.
+  async handleConnection(client: AuthenticatedSocket): Promise<void> {
+    const user = socketData(client).user;
+    if (!user || !isPlatformAdminRole(user.role)) return;
+    try {
+      await client.join(accountSessionRoom(user.id));
+      await this.sessions.assertPlatformAdminStillActive(user);
+    } catch {
+      client.disconnect(true);
+    }
   }
 
   private async authenticateClient(client: AuthenticatedSocket): Promise<void> {
@@ -110,6 +118,9 @@ export class RealtimeGateway {
 
   @SubscribeMessage("room:unsubscribe")
   async unsubscribe(@ConnectedSocket() client: Socket, @MessageBody() input: SubscribeInput) {
+    if (input.room.startsWith("internal:")) {
+      return { unsubscribed: false, room: input.room };
+    }
     await client.leave(input.room);
     client.emit("room:unsubscribed", { room: input.room });
 

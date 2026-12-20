@@ -2,13 +2,16 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { InjectRepository } from "@nestjs/typeorm";
 import Redis from "ioredis";
+import type { Repository } from "typeorm";
 
 import type { ApplicationConfig } from "../config/configuration";
 import { REDIS_CLIENT } from "../redis/redis.constants";
 import type { AuthenticatedUser } from "./authenticated-user";
-import type { Customer } from "./customer.entity";
-import { isOperationalAdminRole, UserRole } from "./user-role.enum";
+import { Customer } from "./customer.entity";
+import { CustomerStatus } from "./customer-status.enum";
+import { isOperationalAdminRole, isPlatformAdminRole, UserRole } from "./user-role.enum";
 
 type TokenType = "access" | "refresh";
 
@@ -53,6 +56,7 @@ export class AuthSessionService {
   constructor(
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     configService: ConfigService<ApplicationConfig, true>,
+    @InjectRepository(Customer) private readonly users: Repository<Customer>,
   ) {
     const security = configService.get("security", { infer: true });
 
@@ -131,6 +135,8 @@ export class AuthSessionService {
       throw new UnauthorizedException("Session expired");
     }
 
+    await this.assertPlatformAdminStillActive({ id: session.userId, role: session.role });
+
     const nextRefreshTokenId = randomUUID();
     const expiresAt = now + this.refreshTtlSeconds;
     const tokens = this.issueTokens({
@@ -191,6 +197,8 @@ export class AuthSessionService {
       throw new UnauthorizedException("Session expired");
     }
 
+    await this.assertPlatformAdminStillActive({ id: session.userId, role: session.role });
+
     session.lastActivityAt = now;
     await this.persistSession(payload.sid, session);
 
@@ -200,6 +208,19 @@ export class AuthSessionService {
       sessionId: payload.sid,
       accessTokenId: payload.jti,
     };
+  }
+
+  async assertPlatformAdminStillActive(user: { id: string; role: UserRole }): Promise<void> {
+    if (!isPlatformAdminRole(user.role)) return;
+
+    const active = await this.users.existsBy({
+      id: user.id,
+      role: user.role,
+      status: CustomerStatus.ACTIVE,
+    });
+    if (!active) {
+      throw new UnauthorizedException("Authentication required");
+    }
   }
 
   async revokeSession(accessToken?: string, refreshToken?: string): Promise<void> {

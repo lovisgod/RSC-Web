@@ -8,6 +8,8 @@ import type { OrderLineItem } from "../orders/order-line-item.entity";
 import type { SubOrder } from "../orders/sub-order.entity";
 import type { PreparationSuggestion } from "../catalog/preparation-suggestion.entity";
 
+export const accountSessionRoom = (userId: string): string => `internal:account:${userId}`;
+
 export interface OrderStatusUpdateEvent {
   masterOrderId: string;
   customerId: string;
@@ -64,6 +66,10 @@ export interface ConfirmedSubOrderEvent {
 @Injectable()
 export class RealtimeService {
   private server: Server | null = null;
+
+  disconnectAccount(userId: string): void {
+    this.server?.in(accountSessionRoom(userId)).disconnectSockets(true);
+  }
 
   bindServer(server: Server): void {
     this.server = server;

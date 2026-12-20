@@ -32,6 +32,7 @@ import { FinancialReconciliationPage } from "./pages/financial-reconciliation-pa
 import { ForgotPasswordPage } from "./pages/forgot-password-page";
 import { LoginPage } from "./pages/login-page";
 import { OrdersFeedPage } from "./pages/orders-feed-page";
+import { OwnerSuperAdminsPage } from "./pages/owner-super-admins-page";
 import { OwnerBackupsPage } from "./pages/owner-backups-page";
 import { OutletControlPage } from "./pages/outlet-control-page";
 import { OutletDetailPage } from "./pages/outlet-detail-page";
@@ -80,6 +81,7 @@ const routeTitles: Record<string, string> = {
   "/finance/refunds": "Refund Operation",
   "/promotions": "Promotions Push Composer",
   "/audit-logs": "Audit Logs",
+  "/owner/super-admins": "Super Admins",
   "/owner/backups": "Database Backups",
   "/settings": "Settings",
 };
@@ -91,6 +93,7 @@ function getPageTitle(pathname: string): string {
 }
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
@@ -171,6 +174,13 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             </NavLink>
           );
         })}
+        {user?.role === "OWNER" && (
+          <NavLink to="/owner/super-admins" onClick={onNavigate}>
+            <Users aria-hidden="true" size={19} strokeWidth={1.8} />
+            <span>Super Admins</span>
+            <ChevronRight className="nav-chevron" aria-hidden="true" size={15} />
+          </NavLink>
+        )}
       </nav>
 
       <div className="sidebar__footer">
@@ -315,6 +325,7 @@ function AdminShell() {
             <Route path="/finance/refunds" element={<RefundsPage />} />
             <Route path="/promotions" element={<PromotionsPage />} />
             <Route path="/audit-logs" element={<AuditLogsPage />} />
+            <Route path="/owner/super-admins" element={<OwnerSuperAdminsPage />} />
             <Route path="/owner/backups" element={<OwnerBackupsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route

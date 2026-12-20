@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -42,6 +43,8 @@ import type { UploadedImageFile } from "../media/media.service";
 import { UpdateProfileDto, VerifyProfileChangeDto } from "./dto/profile.dto";
 import { OutletAdminQueryDto } from "./dto/outlet-admin-query.dto";
 import { CreateRiderDto, UpdateRiderDto } from "./dto/rider.dto";
+import { RealtimeService } from "../realtime/realtime.service";
+import { CreateSuperAdminDto } from "./dto/super-admin.dto";
 import { UsersService } from "./users.service";
 
 @ApiTags("Users")
@@ -52,7 +55,37 @@ export class UsersController {
   constructor(
     private readonly users: UsersService,
     private readonly sessions: AuthSessionService,
+    private readonly realtime: RealtimeService,
   ) {}
+
+  @Get("super-admins")
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.OWNER)
+  @ApiMessage("Super admins retrieved")
+  listSuperAdmins(@Req() request: AuthenticatedRequest) {
+    return this.users.listSuperAdmins(request.user!);
+  }
+
+  @Post("super-admins")
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.OWNER)
+  @ApiMessage("Super admin created")
+  createSuperAdmin(@Req() request: AuthenticatedRequest, @Body() input: CreateSuperAdminDto) {
+    return this.users.createSuperAdmin(request.user!, input);
+  }
+
+  @Delete("super-admins/:id")
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.OWNER)
+  @ApiMessage("Super admin removed")
+  async deleteSuperAdmin(
+    @Req() request: AuthenticatedRequest,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    const result = await this.users.deleteSuperAdmin(request.user!, id);
+    this.realtime.disconnectAccount(id);
+    return result;
+  }
 
   @Get("me")
   @ApiMessage("Profile retrieved")

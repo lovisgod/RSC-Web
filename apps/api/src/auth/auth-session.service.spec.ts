@@ -16,6 +16,7 @@ describe(AuthSessionService.name, () => {
     values: Map<string, string>;
   };
   let service: AuthSessionService;
+  const activeAccount = vi.fn();
 
   beforeEach(() => {
     redis = {
@@ -32,6 +33,7 @@ describe(AuthSessionService.name, () => {
       }),
     };
 
+    activeAccount.mockReset().mockResolvedValue(true);
     service = new AuthSessionService(
       redis as never,
       {
@@ -42,6 +44,7 @@ describe(AuthSessionService.name, () => {
           adminInactivityTimeoutSeconds: 1800,
         }),
       } as unknown as ConfigService<ApplicationConfig, true>,
+      { existsBy: activeAccount } as never,
     );
   });
 
@@ -62,6 +65,25 @@ describe(AuthSessionService.name, () => {
       id: user.id,
       role: UserRole.CUSTOMER,
     });
+  });
+
+  it("rejects both existing access and refresh tokens after a super admin is removed", async () => {
+    const user = Object.assign(new Customer(), {
+      id: "2abf9577-027c-4936-83a8-e004fd56a46e",
+      role: UserRole.SUPER_ADMIN,
+    });
+    const session = await service.issueSession(user);
+    await expect(service.authenticateAccessToken(session.accessToken)).resolves.toMatchObject({
+      id: user.id,
+    });
+
+    activeAccount.mockResolvedValue(false);
+    await expect(service.authenticateAccessToken(session.accessToken)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    await expect(service.refreshSession(session.refreshToken)).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 
   it("includes outlet id in issued outlet admin login responses", async () => {

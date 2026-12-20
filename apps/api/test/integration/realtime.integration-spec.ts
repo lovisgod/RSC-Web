@@ -1,10 +1,14 @@
+import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import type { INestApplication } from "@nestjs/common";
 import { io, type Socket } from "socket.io-client";
+import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthSessionService } from "../../src/auth/auth-session.service";
+import { ACCESS_TOKEN_COOKIE } from "../../src/auth/auth.constants";
+import { readCookie } from "../../src/auth/cookies";
 import { UserRole } from "../../src/auth/user-role.enum";
 import { MasterOrderStatus } from "../../src/orders/order-status.enum";
 import { orderRoom, platformAdminRoom, RealtimeService } from "../../src/realtime/realtime.service";
@@ -93,6 +97,74 @@ describe("Socket.IO realtime authorization and delivery", () => {
       room: platformAdminRoom(),
       message: "Forbidden",
     });
+  });
+
+  it("lets only Owner create and remove a super admin and disconnects the removed account", async () => {
+    const owner = await createUser(app, { role: UserRole.OWNER });
+    const existing = await createUser(app, { role: UserRole.SUPER_ADMIN });
+    const [ownerSession, adminSession] = await Promise.all([
+      sessions.issueSession(owner),
+      sessions.issueSession(existing),
+    ]);
+    const client = request(app.getHttpServer() as Server);
+    const endpoint = "/api/v1/users/super-admins";
+    const profile = {
+      name: "Disposable Integration Super Admin",
+      email: "disposable-admin@example.com",
+      phone: "08031239999",
+      password: "integration-test-random-passphrase",
+    };
+
+    await client.get(endpoint).auth(adminSession.accessToken, { type: "bearer" }).expect(403);
+    await client
+      .post(endpoint)
+      .auth(adminSession.accessToken, { type: "bearer" })
+      .send(profile)
+      .expect(403);
+    const created = await client
+      .post(endpoint)
+      .auth(ownerSession.accessToken, { type: "bearer" })
+      .send(profile)
+      .expect(201);
+    const createdAccount = (created.body as { data: { id: string } }).data;
+    expect(createdAccount).toMatchObject({ name: profile.name, email: profile.email });
+    expect(createdAccount).not.toHaveProperty("passwordHash");
+    const id = createdAccount.id;
+    await client
+      .delete(`${endpoint}/${id}`)
+      .auth(adminSession.accessToken, { type: "bearer" })
+      .expect(403);
+
+    const login = await client
+      .post("/api/v1/auth/login")
+      .send({
+        identifier: profile.email,
+        password: profile.password,
+      })
+      .expect(200);
+    const cookies = login.headers["set-cookie"] as unknown as string[];
+    const cookieHeader = cookies.map((cookie) => cookie.split(";")[0]).join("; ");
+    const token = readCookie(cookieHeader, ACCESS_TOKEN_COOKIE);
+    if (!token) throw new Error("Login did not issue an access cookie");
+    const socket = await connectSocket(baseUrl, token);
+    sockets.push(socket);
+    await expect(subscribe(socket, platformAdminRoom())).resolves.toMatchObject({
+      subscribed: true,
+    });
+    const disconnected = onceEvent<string>(socket, "disconnect");
+    await client
+      .delete(`${endpoint}/${id}`)
+      .auth(ownerSession.accessToken, { type: "bearer" })
+      .expect(200);
+    await expect(disconnected).resolves.toBe("io server disconnect");
+    await client.get("/api/v1/users/me").auth(token, { type: "bearer" }).expect(403);
+    const list = await client
+      .get(endpoint)
+      .auth(ownerSession.accessToken, { type: "bearer" })
+      .expect(200);
+    expect((list.body as { data: unknown[] }).data).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
   });
 
   it("delivers platform notifications to authenticated super admins", async () => {

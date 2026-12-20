@@ -29,6 +29,8 @@ import type { OutletAdminQueryDto } from "./dto/outlet-admin-query.dto";
 import type { CreateRiderDto, UpdateRiderDto } from "./dto/rider.dto";
 import type { UpdateProfileDto, VerifyProfileChangeDto } from "./dto/profile.dto";
 
+import type { CreateSuperAdminDto } from "./dto/super-admin.dto";
+
 export interface ProfileResult {
   id: string;
   name: string;
@@ -520,6 +522,69 @@ export class UsersService {
     };
   }
 
+  async listSuperAdmins(actor: AuthenticatedUser) {
+    this.requireOwner(actor);
+    const accounts = await this.users.find({
+      where: { role: UserRole.SUPER_ADMIN },
+      order: { createdAt: "DESC" },
+    });
+    return accounts.map((account) => this.toSuperAdmin(account));
+  }
+
+  async createSuperAdmin(actor: AuthenticatedUser, input: CreateSuperAdminDto) {
+    this.requireOwner(actor);
+    if (Buffer.byteLength(input.password, "utf8") > 72) {
+      throw new BadRequestException("Password exceeds the 72-byte limit");
+    }
+    const phone = normalizeNigerianPhoneNumber(input.phone);
+    const email = input.email.trim().toLowerCase();
+    const phoneHash = this.piiCrypto.searchHash(phone);
+    const emailHash = this.piiCrypto.searchHash(email);
+    await Promise.all([
+      this.ensureIdentityAvailable(phoneHash, "phone"),
+      this.ensureIdentityAvailable(emailHash, "email"),
+    ]);
+
+    const account = this.users.create({
+      name: input.name,
+      emailEncrypted: this.piiCrypto.encrypt(email),
+      emailHash,
+      phoneEncrypted: this.piiCrypto.encrypt(phone),
+      phoneHash,
+      passwordHash: await hashPassword(input.password),
+      role: UserRole.SUPER_ADMIN,
+      status: CustomerStatus.ACTIVE,
+      outletId: null,
+    });
+    return this.toSuperAdmin(await this.saveUser(account));
+  }
+
+  async deleteSuperAdmin(actor: AuthenticatedUser, id: string): Promise<{ deleted: true }> {
+    this.requireOwner(actor);
+    const account = await this.users.findOneBy({ id, role: UserRole.SUPER_ADMIN });
+    if (!account) {
+      throw new BadRequestException("Super admin not found");
+    }
+    await this.users.softRemove(account);
+    return { deleted: true };
+  }
+
+  private requireOwner(actor: AuthenticatedUser): void {
+    if (actor.role !== UserRole.OWNER) {
+      throw new ForbiddenException("Only the owner can manage super admins");
+    }
+  }
+
+  private toSuperAdmin(account: Customer) {
+    return {
+      id: account.id,
+      name: account.name,
+      email: this.piiCrypto.decrypt(account.emailEncrypted),
+      phone: this.piiCrypto.decrypt(account.phoneEncrypted),
+      status: account.status,
+    };
+  }
+
   async listOutletAdmins(
     actor: AuthenticatedUser,
     query: OutletAdminQueryDto = {},
@@ -572,6 +637,10 @@ export class UsersService {
 
     if (!user) {
       throw new BadRequestException("User not found");
+    }
+
+    if (isPlatformAdminRole(user.role)) {
+      throw new ForbiddenException("Platform administrator accounts cannot be removed here");
     }
 
     await this.users.softRemove(user);

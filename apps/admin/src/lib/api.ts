@@ -654,6 +654,27 @@ export const listOutletAdmins = (outletId?: string): Promise<OutletAdminUser[]> 
   return get(`/api/v1/users/outlet-admins${qs}`);
 };
 
+export interface SuperAdminAccount {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  status: string;
+}
+
+export const listSuperAdmins = (): Promise<SuperAdminAccount[]> =>
+  get("/api/v1/users/super-admins");
+
+export const createSuperAdmin = (input: {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+}): Promise<SuperAdminAccount> => post("/api/v1/users/super-admins", input);
+
+export const deleteSuperAdmin = (id: string): Promise<void> =>
+  http.delete(`/api/v1/users/super-admins/${encodeURIComponent(id)}`).then(() => undefined);
+
 export const deleteOutletAdmin = (id: string): Promise<void> =>
   http.delete(`/api/v1/users/outlet-admins/${id}`).then(() => undefined);
 

@@ -259,6 +259,69 @@ describe(UsersService.name, () => {
     expect(users.softRemove).toHaveBeenCalledWith(admin);
   });
 
+  describe("owner super admin management", () => {
+    const owner = {
+      ...superAdmin,
+      id: "428b49d2-a47a-45d9-bcf2-a40c0772b804",
+      role: UserRole.OWNER,
+    };
+    const input = {
+      name: "Test Admin",
+      email: "test-admin@example.com",
+      phone: "08031239999",
+      password: "staging-test-example-password",
+    };
+
+    it("creates an active super admin without returning the password", async () => {
+      users.findOneBy.mockResolvedValue(null);
+      const result = await service.createSuperAdmin(owner, input);
+      expect(result).toMatchObject({
+        name: input.name,
+        email: input.email,
+        status: CustomerStatus.ACTIVE,
+      });
+      expect(result).not.toHaveProperty("passwordHash");
+      const saved = users.save.mock.calls[0]?.[0] as Customer | undefined;
+      expect(saved).toMatchObject({ role: UserRole.SUPER_ADMIN, outletId: null });
+      expect(typeof saved?.passwordHash).toBe("string");
+      expect(saved?.passwordHash).not.toBe(input.password);
+    });
+
+    it("restricts all management actions to Owner and scopes the list and removal by role", async () => {
+      await expect(service.listSuperAdmins(superAdmin)).rejects.toThrow("Only the owner");
+      await expect(service.createSuperAdmin(superAdmin, input)).rejects.toThrow("Only the owner");
+      await expect(service.deleteSuperAdmin(superAdmin, admin.id)).rejects.toThrow(
+        "Only the owner",
+      );
+      expect(users.softRemove).not.toHaveBeenCalled();
+      expect(users.save).not.toHaveBeenCalled();
+
+      const target = Object.assign(new Customer(), { ...admin, role: UserRole.SUPER_ADMIN });
+      users.find.mockResolvedValue([target]);
+      users.findOneBy.mockResolvedValueOnce(target).mockResolvedValueOnce(null);
+      await expect(service.listSuperAdmins(owner)).resolves.toMatchObject([{ id: target.id }]);
+      expect(users.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { role: UserRole.SUPER_ADMIN } }),
+      );
+      await expect(service.deleteSuperAdmin(owner, target.id)).resolves.toEqual({ deleted: true });
+      expect(users.findOneBy).toHaveBeenCalledWith({ id: target.id, role: UserRole.SUPER_ADMIN });
+      await expect(service.deleteSuperAdmin(owner, owner.id)).rejects.toThrow(
+        "Super admin not found",
+      );
+      expect(users.softRemove).toHaveBeenCalledExactlyOnceWith(target);
+    });
+
+    it("protects platform accounts from the generic delete action", async () => {
+      users.findOneBy.mockResolvedValueOnce(
+        Object.assign(new Customer(), { ...admin, role: UserRole.OWNER }),
+      );
+      await expect(service.deleteUser(superAdmin, owner.id)).rejects.toThrow(
+        "cannot be removed here",
+      );
+      expect(users.softRemove).not.toHaveBeenCalled();
+    });
+  });
+
   describe("rider management", () => {
     const rider = Object.assign(new Customer(), {
       id: "721da55a-e320-410e-a22a-f88fb66d6d45",
