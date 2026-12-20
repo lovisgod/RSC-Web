@@ -11,7 +11,6 @@ import type { PaymentsService } from "../payments/payments.service";
 import type { RealtimeService } from "../realtime/realtime.service";
 import type { RiderCollectSubOrderDto } from "./dto/orders.dto";
 import { MasterOrder } from "./master-order.entity";
-import type { RiderCollectSubOrderDto } from "./dto/orders.dto";
 import { OrderLineItem } from "./order-line-item.entity";
 import { MasterOrderStatus, SubOrderStatus } from "./order-status.enum";
 import type { OrderRiderRejection } from "./order-rider-rejection.entity";
