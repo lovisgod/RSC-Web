@@ -806,6 +806,7 @@ describe("customer registration contracts", () => {
     expect(
       adminOrdersQuerySchema.parse({
         outletId: "4273e96c-2887-49a5-a6d5-269f007f04f0",
+        orderId: "E3B2A696",
         status: "CONFIRMED",
         subOrderStatus: "PREPARING",
         deliveryMode: "DELIVERY",

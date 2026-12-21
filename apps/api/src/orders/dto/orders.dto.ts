@@ -19,6 +19,13 @@ import { MasterOrderStatus, SubOrderStatus } from "../order-status.enum";
 
 export class ListAdminOrdersQueryDto {
   @ApiPropertyOptional({
+    description: "Full order UUID or the leading characters shown as Order ID.",
+  })
+  @IsOptional()
+  @Matches(/^#?[0-9a-fA-F-]{1,36}$/)
+  orderId?: string;
+
+  @ApiPropertyOptional({
     format: "uuid",
     description:
       "Filter orders that include this outlet. Super admins may use any outlet; outlet admins may only use their own outlet.",

@@ -58,7 +58,7 @@ export class OrdersController {
   @ApiOperation({
     summary: "List orders for super admins and outlet admins",
     description:
-      "Operational order list with optional filters. Super admins can see all orders and filter by outlet, status, sub-order status, delivery mode, customer, and date range. Outlet admins are automatically scoped to their own outlet; if outletId is supplied it must match their outlet.",
+      "Operational order list with optional filters, including a full or displayed order ID prefix. Super admins can see all orders and filter by outlet, status, sub-order status, delivery mode, customer, and date range. Outlet admins are automatically scoped to their own outlet; if outletId is supplied it must match their outlet.",
   })
   listAdmin(@Req() request: AuthenticatedRequest, @Query() query: ListAdminOrdersQueryDto) {
     return this.orders.listAdmin(request.user!, query);

@@ -32,6 +32,12 @@ import {
   updatePromo,
   uploadImage,
 } from "../lib/api";
+import {
+  isValidPromotionWindow,
+  parsePromotionDateTime,
+  PROMOTION_DATE_MAX,
+  PROMOTION_DATE_MIN,
+} from "../lib/promotion-dates";
 import { toastBus } from "../lib/toast-bus";
 
 type NotificationType = "PROMO" | "CAMPAIGN";
@@ -180,7 +186,11 @@ function PromoEditModal({
   }
 
   function submit() {
-    if (!form.title.trim() || !form.body.trim() || !form.startsAt || !form.endsAt) return;
+    const startsAt = parsePromotionDateTime(form.startsAt);
+    const endsAt = parsePromotionDateTime(form.endsAt);
+    if (!form.title.trim() || !form.body.trim() || !startsAt || !endsAt || endsAt <= startsAt) {
+      return;
+    }
     if (form.scope === "OUTLET" && !form.outletId) return;
 
     onSave({
@@ -190,8 +200,12 @@ function PromoEditModal({
       discountPercent: Number(form.discountPercent),
       scope: form.scope,
       outletId: form.scope === "OUTLET" ? form.outletId : null,
-      startsAt: new Date(form.startsAt).toISOString(),
-      endsAt: new Date(form.endsAt).toISOString(),
+      ...(form.startsAt !== toDateTimeLocalValue(promo.startsAt)
+        ? { startsAt: startsAt.toISOString() }
+        : {}),
+      ...(form.endsAt !== toDateTimeLocalValue(promo.endsAt)
+        ? { endsAt: endsAt.toISOString() }
+        : {}),
       imageUrl: form.imageUrl || null,
     });
   }
@@ -248,15 +262,15 @@ function PromoEditModal({
               </span>
             </div>
             {form.imageUrl ? (
-              <div className="relative mt-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
+              <div className="promo-image-preview">
                 <img
                   src={form.imageUrl}
                   alt="Promo preview"
-                  className="h-32 w-full rounded-lg object-cover"
+                  className="promo-image-preview__image"
                 />
                 <button
                   type="button"
-                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700"
+                  className="promo-image-preview__remove"
                   onClick={() => update("imageUrl", "")}
                 >
                   <Trash2 size={13} /> Remove Image
@@ -344,6 +358,8 @@ function PromoEditModal({
               <input
                 className="field-input"
                 type="datetime-local"
+                min={PROMOTION_DATE_MIN}
+                max={PROMOTION_DATE_MAX}
                 value={form.startsAt}
                 onChange={(event) => update("startsAt", event.target.value)}
               />
@@ -354,18 +370,27 @@ function PromoEditModal({
               <input
                 className="field-input"
                 type="datetime-local"
+                min={PROMOTION_DATE_MIN}
+                max={PROMOTION_DATE_MAX}
                 value={form.endsAt}
                 onChange={(event) => update("endsAt", event.target.value)}
               />
             </label>
           </div>
+          {form.startsAt && form.endsAt && !isValidPromotionWindow(form.startsAt, form.endsAt) && (
+            <span className="field-error">Enter valid dates with an end after the start.</span>
+          )}
         </div>
 
         <div className="promo-actions">
           <Button tone="quiet" disabled={saving} onClick={onClose}>
             Cancel
           </Button>
-          <Button tone="navy" disabled={saving} onClick={submit}>
+          <Button
+            tone="navy"
+            disabled={saving || !isValidPromotionWindow(form.startsAt, form.endsAt)}
+            onClick={submit}
+          >
             {saving ? "Saving..." : "Save promo"}
           </Button>
         </div>
@@ -607,25 +632,37 @@ export function PromotionsPage() {
     if (!form.title.trim() || !form.body.trim()) return;
 
     if (isCampaign) {
-      if (!form.scheduledAt) return;
+      const scheduledAt = parsePromotionDateTime(form.scheduledAt);
+      if (!scheduledAt) return;
+      if (scheduledAt <= new Date()) {
+        toastBus.emit("Schedule date must be in the future", "error");
+        return;
+      }
 
       scheduleCampaign.mutate({
         title: form.title.trim(),
         body: form.body.trim(),
         targetSegment: "ALL_CUSTOMERS",
-        scheduledAt: new Date(form.scheduledAt).toISOString(),
+        scheduledAt: scheduledAt.toISOString(),
       });
       return;
     }
 
     if (!isPromo) return;
 
+    const startsAt = parsePromotionDateTime(form.startsAt);
+    const endsAt = parsePromotionDateTime(form.endsAt);
     if (
       !form.promoCode.trim() ||
-      !form.startsAt ||
-      !form.endsAt ||
+      !startsAt ||
+      !endsAt ||
+      endsAt <= startsAt ||
       (form.scope === "OUTLET" && !form.outletId)
     ) {
+      return;
+    }
+    if (startsAt <= new Date()) {
+      toastBus.emit("Promotion start date must be in the future", "error");
       return;
     }
 
@@ -640,8 +677,8 @@ export function PromotionsPage() {
         discountPercent: Number(form.discountPercent),
         scope: form.scope as "ALL_OUTLETS" | "OUTLET",
         ...(form.scope === "OUTLET" ? { outletId: form.outletId } : {}),
-        startsAt: new Date(form.startsAt).toISOString(),
-        endsAt: new Date(form.endsAt).toISOString(),
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
         ...(form.imageUrl ? { imageUrl: form.imageUrl } : {}),
       },
       {
@@ -658,10 +695,9 @@ export function PromotionsPage() {
     form.title.trim() &&
     form.body.trim() &&
     (isCampaign
-      ? form.scheduledAt
+      ? Boolean(parsePromotionDateTime(form.scheduledAt))
       : form.promoCode.trim() &&
-        form.startsAt &&
-        form.endsAt &&
+        isValidPromotionWindow(form.startsAt, form.endsAt) &&
         (form.scope !== "OUTLET" || form.outletId));
 
   const composerForm = (
@@ -693,7 +729,16 @@ export function PromotionsPage() {
       {isCampaign && (
         <label className="field-label">
           Schedule Date & Time
-          <input className="field-input" type="datetime-local" {...field("scheduledAt")} />
+          <input
+            className="field-input"
+            type="datetime-local"
+            min={PROMOTION_DATE_MIN}
+            max={PROMOTION_DATE_MAX}
+            {...field("scheduledAt")}
+          />
+          {form.scheduledAt && !parsePromotionDateTime(form.scheduledAt) && (
+            <span className="field-error">Enter a valid date with a four-digit year.</span>
+          )}
         </label>
       )}
 
@@ -732,15 +777,15 @@ export function PromotionsPage() {
               </span>
             </div>
             {form.imageUrl ? (
-              <div className="relative mt-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
+              <div className="promo-image-preview">
                 <img
                   src={form.imageUrl}
                   alt="Promo preview"
-                  className="h-32 w-full rounded-lg object-cover"
+                  className="promo-image-preview__image"
                 />
                 <button
                   type="button"
-                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700"
+                  className="promo-image-preview__remove"
                   onClick={() => setForm((prev) => ({ ...prev, imageUrl: "" }))}
                 >
                   <Trash2 size={13} /> Remove Image
@@ -829,14 +874,29 @@ export function PromotionsPage() {
           <div className="modal-row">
             <label className="field-label">
               Starts
-              <input className="field-input" type="datetime-local" {...field("startsAt")} />
+              <input
+                className="field-input"
+                type="datetime-local"
+                min={PROMOTION_DATE_MIN}
+                max={PROMOTION_DATE_MAX}
+                {...field("startsAt")}
+              />
             </label>
 
             <label className="field-label">
               Ends
-              <input className="field-input" type="datetime-local" {...field("endsAt")} />
+              <input
+                className="field-input"
+                type="datetime-local"
+                min={PROMOTION_DATE_MIN}
+                max={PROMOTION_DATE_MAX}
+                {...field("endsAt")}
+              />
             </label>
           </div>
+          {form.startsAt && form.endsAt && !isValidPromotionWindow(form.startsAt, form.endsAt) && (
+            <span className="field-error">Enter valid dates with an end after the start.</span>
+          )}
         </>
       )}
 

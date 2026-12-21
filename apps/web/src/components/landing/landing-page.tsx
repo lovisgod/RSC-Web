@@ -28,6 +28,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { OUTLETS_QUERY } from "@/src/hooks/use-outlets";
+import { usePromoNotifications } from "@/src/hooks/use-notifications";
 import { cartItemCount, formatNaira } from "@/src/lib/data/cart";
 import { getDailySpecials, resolveSpecialImage } from "@/src/lib/data/daily-specials";
 import { formatOutletRating, toDisplayOutlet } from "@/src/lib/data/outlets";
@@ -111,7 +112,9 @@ export function LandingPage() {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
   const [activeDailyPage, setActiveDailyPage] = useState(0);
+  const [activePromoPage, setActivePromoPage] = useState(0);
   const dailyScrollerRef = useRef<HTMLDivElement | null>(null);
+  const promoScrollerRef = useRef<HTMLDivElement | null>(null);
 
   const isSignedIn = useAuthStore((s) => s.isSignedIn);
   const cart = useCartStore((s) => s.cart);
@@ -119,12 +122,15 @@ export function LandingPage() {
   const totalCartCount = cartItemCount(cart);
 
   const outletsQuery = useQuery(OUTLETS_QUERY);
+  const promosQuery = usePromoNotifications();
 
   const outlets = (outletsQuery.data ?? []).map((outlet, index) => toDisplayOutlet(outlet, index));
+  const activePromos = (promosQuery.data ?? []).filter((promo) => promo.isActive);
   const dailySpecials = getDailySpecials(outletsQuery.data ?? []);
   const dailyPageCount = Math.max(1, Math.ceil(dailySpecials.length / 3));
   // Clamp active page so it never exceeds the current page count (avoids setState-in-effect)
   const clampedActivePage = Math.min(activeDailyPage, dailyPageCount - 1);
+  const clampedPromoPage = Math.min(activePromoPage, Math.max(0, activePromos.length - 1));
 
   useEffect(() => {
     // Only update external DOM (scroll position) — no setState here
@@ -158,6 +164,27 @@ export function LandingPage() {
 
     setAddedToast(`Added "${special.name}" to cart!`);
     setTimeout(() => setAddedToast(null), 2500);
+  }
+
+  function scrollPromoOffers(page: number) {
+    const offer = promoScrollerRef.current?.children.item(page);
+    offer?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+    setActivePromoPage(page);
+  }
+
+  function handlePromoScroll() {
+    const scroller = promoScrollerRef.current;
+    if (!scroller) return;
+    const scrollerLeft = scroller.getBoundingClientRect().left;
+    const offers = Array.from(scroller.children);
+    const closest = offers.reduce(
+      (best, offer, index) =>
+        Math.abs(offer.getBoundingClientRect().left - scrollerLeft) < best.distance
+          ? { index, distance: Math.abs(offer.getBoundingClientRect().left - scrollerLeft) }
+          : best,
+      { index: 0, distance: Number.POSITIVE_INFINITY },
+    );
+    setActivePromoPage(closest.index);
   }
 
   function handleDailyScroll() {
@@ -443,7 +470,6 @@ export function LandingPage() {
         )}
       </section>
 
-      {/* Exclusive discounts */}
       <section
         className="grab-section"
         id="exclusive-discounts"
@@ -456,38 +482,82 @@ export function LandingPage() {
               EXCLUSIVE DISCOUNTS
             </h2>
           </div>
-          <Link href="/notifications" className="grab-section__view-all">
-            <span>View All</span>
-            <ChevronRightIcon className="w-4 h-4" />
-          </Link>
+          {activePromos.length > 0 && (
+            <Link href="/notifications" className="grab-section__view-all">
+              <span>View All</span>
+              <ChevronRightIcon className="w-4 h-4" />
+            </Link>
+          )}
         </div>
 
-        <div className="grab-promo-banner">
-          <div className="grab-promo-banner__content">
-            <div className="grab-promo-banner__title-lockup">
-              <span className="grab-promo-banner__heading-white">HUNGRY FOR</span>
-              <span className="grab-promo-banner__heading-green">MORE?</span>
-            </div>
-            <p className="grab-promo-banner__copy">
-              Enjoy amazing deals from your favorite outlets daily!
-            </p>
+        {promosQuery.isPending ? (
+          <div className="grab-promo-empty" aria-label="Loading exclusive discounts" />
+        ) : promosQuery.isError ? (
+          <div className="grab-promo-empty">
+            <p>Discounts could not be loaded.</p>
+            <button type="button" onClick={() => void promosQuery.refetch()}>
+              Try again
+            </button>
           </div>
-          <div className="grab-promo-banner__graphic">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/assets/promo-burger-cutout.png"
-              alt="Delicious DineOut deals"
-              className="grab-promo-banner__food-img"
-              loading="lazy"
-            />
-            <div className="grab-promo-banner__circle-badge" aria-label="Up to 30 percent off">
-              <small>UP TO</small>
-              <strong>30%</strong>
-              <small>OFF</small>
-            </div>
-            <span className="grab-promo-banner__limited-ribbon">LIMITED TIME ONLY!</span>
+        ) : activePromos.length === 0 ? (
+          <div className="grab-promo-empty">
+            <TagIcon className="h-7 w-7" aria-hidden="true" />
+            <p>No exclusive discounts are available right now.</p>
           </div>
-        </div>
+        ) : (
+          <>
+            <div
+              className="grab-promo-banners-scroll"
+              ref={promoScrollerRef}
+              onScroll={handlePromoScroll}
+              aria-label="Exclusive discount offers"
+            >
+              {activePromos.map((promo) =>
+                promo.imageUrl ? (
+                  <div className="grab-promo-image-banner" key={promo.id}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={promo.imageUrl} alt={promo.title} loading="lazy" />
+                  </div>
+                ) : (
+                  <div className="grab-promo-banner" key={promo.id}>
+                    <div className="grab-promo-banner__content">
+                      <h3 className="grab-promo-banner__offer-title">{promo.title}</h3>
+                      <p className="grab-promo-banner__copy">{promo.body}</p>
+                      <span className="grab-promo-banner__code">Code {promo.code}</span>
+                    </div>
+                    <div className="grab-promo-banner__graphic">
+                      <div
+                        className="grab-promo-banner__circle-badge"
+                        aria-label={`${promo.discountPercent} percent off ${promo.discountTarget === "DELIVERY" ? "delivery" : "orders"}`}
+                      >
+                        <small>GET</small>
+                        <strong>{promo.discountPercent}%</strong>
+                        <small>OFF</small>
+                      </div>
+                      <span className="grab-promo-banner__limited-ribbon">
+                        {promo.discountTarget === "DELIVERY" ? "DELIVERY FEE" : "ORDER TOTAL"}
+                      </span>
+                    </div>
+                  </div>
+                ),
+              )}
+            </div>
+            {activePromos.length > 1 && (
+              <div className="grab-pagination-dots" aria-label="Exclusive discount pages">
+                {activePromos.map((promo, page) => (
+                  <button
+                    key={promo.id}
+                    type="button"
+                    aria-label={`Show exclusive discount ${page + 1}`}
+                    aria-current={clampedPromoPage === page ? "true" : undefined}
+                    className={`grab-pagination-dot${clampedPromoPage === page ? " grab-pagination-dot--active" : ""}`}
+                    onClick={() => scrollPromoOffers(page)}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       {/* ── SECTION 4: TRUST & BENEFIT FAB (hidden by default) ── */}

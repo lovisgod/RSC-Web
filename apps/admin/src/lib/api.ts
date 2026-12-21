@@ -563,6 +563,7 @@ export const listAdminOrders = (params?: AdminOrdersQuery): Promise<AdminOrdersR
   const queryParams = adminOrdersQuerySchema.parse(params ?? {});
   const qs = new URLSearchParams();
   if (queryParams.outletId) qs.set("outletId", queryParams.outletId);
+  if (queryParams.orderId) qs.set("orderId", queryParams.orderId);
   if (queryParams.status) qs.set("status", queryParams.status);
   if (queryParams.subOrderStatus) qs.set("subOrderStatus", queryParams.subOrderStatus);
   if (queryParams.deliveryMode) qs.set("deliveryMode", queryParams.deliveryMode);

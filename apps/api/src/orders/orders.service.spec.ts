@@ -620,6 +620,23 @@ describe(OrdersService.name, () => {
     );
   });
 
+  it("searches admin orders by the displayed order ID prefix", async () => {
+    const { service, queryBuilder } = createService({ orders: [], total: 0 });
+    const superAdmin: AuthenticatedUser = {
+      id: "super-admin-id",
+      role: UserRole.SUPER_ADMIN,
+      sessionId: "session-id",
+      accessTokenId: "access-token-id",
+    };
+
+    await service.listAdmin(superAdmin, { orderId: "#E3B2A696" });
+
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'CAST("masterOrder"."id" AS text) LIKE :orderIdPrefix',
+      { orderIdPrefix: "e3b2a696%" },
+    );
+  });
+
   it("updates only the outlet admin's sub-order when a sub-order id is passed", async () => {
     const order = Object.assign(new MasterOrder(), {
       id: "ee4a20eb-214c-458b-bfab-d7633d2d44d2",

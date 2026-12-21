@@ -204,6 +204,13 @@ export class OrdersService {
       .take(limit)
       .skip(offset);
 
+    if (query.orderId) {
+      const orderId = query.orderId.replace(/^#/, "").toLowerCase();
+      orderQuery.andWhere('CAST("masterOrder"."id" AS text) LIKE :orderIdPrefix', {
+        orderIdPrefix: `${orderId}%`,
+      });
+    }
+
     if (query.status) {
       orderQuery.andWhere("masterOrder.status = :status", { status: query.status });
     }

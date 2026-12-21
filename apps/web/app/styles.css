@@ -1483,6 +1483,42 @@ body {
 }
 
 /* ── SECTION 3: PROMO BANNER & SCROLLABLE SPECIALS ───────────── */
+.grab-promo-empty {
+  display: grid;
+  min-height: 180px;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  color: #a9b9b0;
+  text-align: center;
+}
+
+.grab-promo-empty p {
+  margin: 0;
+}
+
+.grab-promo-empty button {
+  color: #34d399;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.grab-promo-image-banner {
+  flex: 0 0 100%;
+  max-width: 100%;
+  scroll-snap-align: center;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.grab-promo-image-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 500px;
+  object-fit: contain;
+}
+
 .grab-promo-banners-scroll {
   display: flex;
   gap: 1.25rem;
@@ -1504,6 +1540,7 @@ body {
 
 .grab-promo-banner-card,
 .grab-promo-banner {
+  box-sizing: border-box;
   flex: 0 0 100%;
   max-width: 100%;
   scroll-snap-align: center;
@@ -1559,8 +1596,30 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.95rem;
+  min-width: 0;
   max-width: 30rem;
   z-index: 2;
+}
+
+.grab-promo-banner__offer-title {
+  margin: 0;
+  color: #ffffff;
+  font-size: 2.5rem;
+  font-weight: 850;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.grab-promo-banner__code {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.55rem 0.8rem;
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 6px;
+  color: #ffcf1f;
+  font-size: 0.875rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 .grab-promo-banner__title-lockup {
@@ -1761,6 +1820,10 @@ body {
   .grab-promo-banner__content {
     gap: 0.45rem;
     max-width: 16.5rem;
+  }
+
+  .grab-promo-banner__offer-title {
+    font-size: 1.5rem;
   }
 
   .grab-promo-banner__heading-white {

@@ -1,8 +1,8 @@
 import { EmptyState } from "@rsc/ui";
 import type { MasterOrderStatus } from "@rsc/contracts";
 import Skeleton from "@mui/material/Skeleton";
-import { ArrowLeft, ArrowRight, ShoppingBag } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, ArrowRight, Search, ShoppingBag, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { OrderDetailModal } from "../components/order-detail-modal";
 import { useOrdersFeed } from "../hooks/use-orders-feed";
@@ -77,10 +77,20 @@ export function OrdersFeedPage() {
   const { data: outlets } = useOutletsLive();
 
   const [outletName, setOutletName] = useState("");
+  const [orderIdInput, setOrderIdInput] = useState("");
+  const [orderId, setOrderId] = useState("");
   const [status, setStatus] = useState<MasterOrderStatus | "">("");
   const [deliveryMode, setDeliveryMode] = useState<"" | "DELIVERY" | "TAKEOUT">("");
   const [viewingOrder, setViewingOrder] = useState<AdminOrderItem | null>(null);
   const [offset, setOffset] = useState(0);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setOrderId(orderIdInput.trim());
+      setOffset(0);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [orderIdInput]);
 
   // Resolve selected outlet name → ID for the API
   const selectedOutletId = outlets?.find((o) => o.name === outletName)?.id;
@@ -88,6 +98,7 @@ export function OrdersFeedPage() {
   const outletById = Object.fromEntries((outlets ?? []).map((o) => [o.id, o]));
 
   const { data, isLoading } = useOrdersFeed({
+    ...(orderId ? { orderId } : {}),
     ...(selectedOutletId ? { outletId: selectedOutletId } : {}),
     ...(status ? { status } : {}),
     ...(deliveryMode ? { deliveryMode } : {}),
@@ -113,6 +124,28 @@ export function OrdersFeedPage() {
           <h2 className="orders-panel__title">All Orders Log</h2>
 
           <div className="orders-filters">
+            <div className="orders-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search by order ID"
+                placeholder="Order ID"
+                value={orderIdInput}
+                maxLength={36}
+                onChange={(event) =>
+                  setOrderIdInput(event.target.value.replace(/[^0-9a-fA-F-]/g, ""))
+                }
+              />
+              {orderIdInput && (
+                <button
+                  type="button"
+                  onClick={() => setOrderIdInput("")}
+                  aria-label="Clear order ID search"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
             <select
               className="field-input orders-filter-select"
               value={outletName}

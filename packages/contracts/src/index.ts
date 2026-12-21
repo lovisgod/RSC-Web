@@ -984,6 +984,10 @@ export const refundRequestListSchema = z.object({
 export const adminOrdersQuerySchema = z
   .object({
     outletId: z.uuid().optional(),
+    orderId: z
+      .string()
+      .regex(/^#?[0-9a-fA-F-]{1,36}$/)
+      .optional(),
     status: masterOrderStatusSchema.optional(),
     subOrderStatus: subOrderStatusSchema.optional(),
     deliveryMode: deliveryModeSchema.optional(),

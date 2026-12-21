@@ -13,5 +13,6 @@ export function usePromoNotifications() {
   return useQuery({
     queryKey: ["notifications", "promos"],
     queryFn: () => apiClient.listPromoNotifications(),
+    refetchInterval: 60_000,
   });
 }
