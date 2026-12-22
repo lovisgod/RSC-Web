@@ -36,6 +36,7 @@ function createService(input: {
   orders?: MasterOrder[];
   availableRiders?: Array<{ id: string; assignmentCount: number }>;
   claimEligible?: boolean;
+  requireAppAndTracker?: boolean;
   riders?: Customer[];
   outlets?: Outlet[];
   total?: number;
@@ -141,7 +142,11 @@ function createService(input: {
   const claim = {
     query: vi.fn((sql: string) =>
       Promise.resolve(
-        sql.includes("WITH claimed AS") && input.claimEligible === false ? [] : [{ id: "claimed" }],
+        sql.includes("WITH claimed AS") &&
+          input.requireAppAndTracker &&
+          input.claimEligible === false
+          ? []
+          : [{ id: "claimed" }],
       ),
     ),
   };
@@ -186,6 +191,7 @@ function createService(input: {
       get: vi.fn().mockReturnValue({
         provider: "app",
         offlineAfterMs: 180_000,
+        requireAppAndTrackerForAssignment: input.requireAppAndTracker ?? false,
       }),
     } as never,
   );
@@ -977,6 +983,7 @@ describe(OrdersService.name, () => {
         adminOutletId: outletId,
         availableRiders: [{ id: riderId, assignmentCount: 0 }],
         claimEligible: appOnline && trackerOnline,
+        requireAppAndTracker: true,
       });
       if (expected) {
         await expect(service.assignRider(adminUser, order.id, { riderId })).resolves.toBeDefined();
@@ -1121,7 +1128,6 @@ describe(OrdersService.name, () => {
       outlets: [Object.assign(new Outlet(), { id: outletId, name: "Outlet One" })],
       subOrders: [outletSubOrder],
     });
-    dataSource.query.mockResolvedValueOnce([{ recordedAt: new Date() }]);
     dataSource.query.mockResolvedValueOnce([
       { orderId: order.id, id: riderId, assignmentCount: 0 },
     ] as never);
