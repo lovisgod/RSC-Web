@@ -287,6 +287,7 @@ describe("registration API client", () => {
       email: "MANAGER@EXAMPLE.COM",
       phone: "08031234567",
       outletId: "4273e96c-2887-49a5-a6d5-269f007f04f0",
+      role: "ADMIN",
     });
 
     expect(requestFetch).toHaveBeenCalledWith(
@@ -298,6 +299,7 @@ describe("registration API client", () => {
           email: "manager@example.com",
           phone: "08031234567",
           outletId: "4273e96c-2887-49a5-a6d5-269f007f04f0",
+          role: "ADMIN",
         }),
       }),
     );
@@ -538,6 +540,7 @@ describe("registration API client", () => {
     const platformCharges = {
       platformCommissionBps: 1500,
       defaultVatBps: 750,
+      consumptionTaxBps: 500,
       deliveryFeeMinor: 150000,
       serviceFeeMinor: 5000,
       currency: "NGN",

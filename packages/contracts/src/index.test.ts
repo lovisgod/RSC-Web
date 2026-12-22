@@ -69,6 +69,7 @@ describe("platform charges contracts", () => {
     ).toEqual({
       platformCommissionBps: 1500,
       defaultVatBps: 750,
+      consumptionTaxBps: 500,
       deliveryFeeMinor: 150000,
       serviceFeeMinor: 5000,
       currency: "NGN",
@@ -571,6 +572,7 @@ describe("customer registration contracts", () => {
       email: "manager@example.com",
       phone: "08031234567",
       outletId: "4273e96c-2887-49a5-a6d5-269f007f04f0",
+      role: "ADMIN",
     });
     expect(
       adminResultSchema.parse({

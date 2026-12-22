@@ -1658,6 +1658,7 @@ export const platformChargesSchema = z.object({
 export const updatePlatformChargesInputSchema = platformChargesSchema
   .omit({ currency: true })
   .partial()
+  .extend({ consumptionTaxBps: z.int().min(0).max(10_000).optional() })
   .strict();
 
 export const pickupSubOrderInputSchema = z
