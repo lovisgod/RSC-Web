@@ -62,12 +62,12 @@ export function CheckoutView() {
           {step === 1 && (
             <FulfillmentStep
               initial={delivery}
-              onComplete={(d, id, snap, url) => {
+              onComplete={(d, id, snap, url, paymentStatus) => {
                 setDelivery(d);
                 setOrderId(id);
                 setCheckoutUrl(url);
                 setSnapshot(snap);
-                setStep(2);
+                setStep(paymentStatus === "SUCCESS" ? 3 : 2);
               }}
             />
           )}

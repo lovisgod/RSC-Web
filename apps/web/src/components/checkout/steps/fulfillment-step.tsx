@@ -53,6 +53,7 @@ export function FulfillmentStep({
     orderId: string,
     snapshot: OrderSnapshot,
     checkoutUrl: string | null,
+    paymentStatus: string,
   ) => void;
 }) {
   const { data: cart } = useCart();
@@ -415,6 +416,7 @@ export function FulfillmentStep({
         result.reference,
         snapshot,
         result.checkoutUrl,
+        result.status,
       );
     },
   });
