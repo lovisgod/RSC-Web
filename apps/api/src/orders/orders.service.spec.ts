@@ -241,7 +241,7 @@ describe(OrdersService.name, () => {
     );
     expect(subOrders.find).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ outletId }),
+        where: expect.objectContaining({ outletId }) as unknown,
       }),
     );
     await expect(service.listAdmin(kitchenUser, { outletId: otherOutletId })).rejects.toThrow(

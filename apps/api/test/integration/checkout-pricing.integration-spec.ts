@@ -100,7 +100,7 @@ describe("two outlet checkout pricing", () => {
           deliveryFeeMinor: 150_000,
           consumptionTaxMinor: 15_000,
           totalMinor: 502_500,
-        }),
+        }) as unknown,
       }),
     );
   });
