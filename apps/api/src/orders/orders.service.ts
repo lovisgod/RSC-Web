@@ -782,6 +782,14 @@ export class OrdersService {
       updatedAt: order.updatedAt,
       riderLocationTracking: "STOP",
     });
+    this.realtime.emitSuborderStatusUpdate({
+      masterOrderId: order.id,
+      subOrderId: subOrder.id,
+      outletId: subOrder.outletId,
+      status: subOrder.status,
+      masterStatus: order.status,
+      updatedAt: subOrder.updatedAt,
+    });
 
     return this.buildOrderDetail(order);
   }

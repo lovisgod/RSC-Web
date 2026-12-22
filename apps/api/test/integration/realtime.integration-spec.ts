@@ -10,9 +10,15 @@ import { AuthSessionService } from "../../src/auth/auth-session.service";
 import { ACCESS_TOKEN_COOKIE } from "../../src/auth/auth.constants";
 import { readCookie } from "../../src/auth/cookies";
 import { UserRole } from "../../src/auth/user-role.enum";
-import { MasterOrderStatus } from "../../src/orders/order-status.enum";
-import { orderRoom, platformAdminRoom, RealtimeService } from "../../src/realtime/realtime.service";
-import { createOrder, createUser } from "./fixtures";
+import { MasterOrderStatus, SubOrderStatus } from "../../src/orders/order-status.enum";
+import { OrdersService } from "../../src/orders/orders.service";
+import {
+  orderRoom,
+  outletRoom,
+  platformAdminRoom,
+  RealtimeService,
+} from "../../src/realtime/realtime.service";
+import { actor, createOrder, createOutlet, createSubOrder, createUser } from "./fixtures";
 import { createIntegrationApp, truncateApplicationTables } from "./test-app";
 
 interface SubscriptionAck {
@@ -25,12 +31,14 @@ describe("Socket.IO realtime authorization and delivery", () => {
   let baseUrl: string;
   let sessions: AuthSessionService;
   let realtime: RealtimeService;
+  let orders: OrdersService;
   const sockets: Socket[] = [];
 
   beforeAll(async () => {
     app = await createIntegrationApp({ listen: true });
     sessions = app.get(AuthSessionService);
     realtime = app.get(RealtimeService);
+    orders = app.get(OrdersService);
     const httpServer = app.getHttpServer() as {
       address: () => AddressInfo | string | null;
     };
@@ -80,6 +88,47 @@ describe("Socket.IO realtime authorization and delivery", () => {
       masterOrderId: order.id,
       status: MasterOrderStatus.CONFIRMED,
     });
+  });
+
+  it("notifies the outlet room when kitchen staff marks its sub-order Ready", async () => {
+    const customer = await createUser(app, { role: UserRole.CUSTOMER });
+    const outlet = await createOutlet(app, { name: "Realtime kitchen" });
+    const admin = await createUser(app, { role: UserRole.ADMIN, outletId: outlet.id });
+    const kitchen = await createUser(app, { role: UserRole.KITCHEN, outletId: outlet.id });
+    const order = await createOrder(app, {
+      customerId: customer.id,
+      status: MasterOrderStatus.CONFIRMED,
+    });
+    const subOrder = await createSubOrder(app, {
+      masterOrderId: order.id,
+      outletId: outlet.id,
+      status: SubOrderStatus.ACCEPTED,
+    });
+    const token = (await sessions.issueSession(admin)).accessToken;
+    const socket = await connectSocket(baseUrl, token, ["polling"]);
+    sockets.push(socket);
+    await expect(subscribe(socket, outletRoom(outlet.id))).resolves.toMatchObject({
+      subscribed: true,
+    });
+
+    const received = onceEvent<{
+      masterOrderId: string;
+      subOrderId: string;
+      outletId: string;
+      status: SubOrderStatus;
+    }>(socket, "suborder:status_update");
+    await orders.updateStatus(actor(kitchen.id, UserRole.KITCHEN), subOrder.id, {
+      status: MasterOrderStatus.READY,
+    });
+
+    await expect(received).resolves.toMatchObject({
+      masterOrderId: order.id,
+      subOrderId: subOrder.id,
+      outletId: outlet.id,
+      status: SubOrderStatus.READY,
+    });
+    const queue = await orders.listAdmin(actor(admin.id, UserRole.ADMIN), {});
+    expect(queue.orders[0]?.subOrders[0]?.status).toBe(SubOrderStatus.READY);
   });
 
   it("rejects customer access to the platform room", async () => {
@@ -188,11 +237,15 @@ describe("Socket.IO realtime authorization and delivery", () => {
   });
 });
 
-function connectSocket(baseUrl: string, token: string): Promise<Socket> {
+function connectSocket(
+  baseUrl: string,
+  token: string,
+  transports: Array<"polling" | "websocket"> = ["websocket"],
+): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = io(baseUrl, {
       auth: { token },
-      transports: ["websocket"],
+      transports,
       forceNew: true,
       reconnection: false,
     });

@@ -93,6 +93,20 @@ export class RealtimeController {
           },
         },
         {
+          name: "suborder:status_update",
+          rooms: ["outlet:{outletId}", "platform:admin"],
+          cadence: "Emitted immediately when an outlet sub-order changes status.",
+          payload: {
+            masterOrderId: "uuid",
+            subOrderId: "uuid",
+            outletId: "uuid",
+            status: "PENDING|ACCEPTED|PREPARING|READY|COLLECTED|DISPATCHED|REJECTED",
+            masterStatus:
+              "PENDING_PAYMENT|CONFIRMED|PREPARING|PARTIALLY_READY|PARTIALLY_FULFILLED|READY|OUT_FOR_DELIVERY|DELIVERED|CANCELLED",
+            updatedAt: "ISO-8601 timestamp",
+          },
+        },
+        {
           name: "notification:new",
           rooms: ["outlet:{outletId}", "platform:admin"],
           cadence:

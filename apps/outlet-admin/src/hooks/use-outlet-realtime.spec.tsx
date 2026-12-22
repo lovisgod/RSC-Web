@@ -65,6 +65,28 @@ describe("useOutletRealtime", () => {
 
     invalidate.mockClear();
     act(() => {
+      socket.handlers.get("suborder:status_update")?.({
+        outletId: "outlet-1",
+        status: "READY",
+      } as never);
+    });
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: outletAdminKeys.orders("outlet-1"),
+      });
+    });
+
+    invalidate.mockClear();
+    act(() => {
+      socket.handlers.get("suborder:status_update")?.({
+        outletId: "outlet-2",
+        status: "READY",
+      } as never);
+    });
+    expect(invalidate).not.toHaveBeenCalled();
+
+    invalidate.mockClear();
+    act(() => {
       socket.handlers.get("suborder:confirmed")?.({
         outletId: "outlet-2",
       } as never);

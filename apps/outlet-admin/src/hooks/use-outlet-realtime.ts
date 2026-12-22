@@ -8,6 +8,7 @@ import { toastBus } from "../lib/toast-bus";
 const PAYMENT_SUCCESS_NOTIFICATION = "PAYMENT_SUCCESS";
 const SUBORDER_NEW_EVENT = "suborder:new";
 const SUBORDER_CONFIRMED_EVENT = "suborder:confirmed";
+const SUBORDER_STATUS_UPDATE_EVENT = "suborder:status_update";
 const MENU_ITEM_AVAILABILITY_EVENT = "menu_item:availability_update";
 const NOTIFICATION_NEW_EVENT = "notification:new";
 
@@ -66,6 +67,10 @@ export function useOutletRealtime(outletId: string) {
     });
 
     socket.on(SUBORDER_NEW_EVENT, refreshOutletQueue);
+    socket.on(SUBORDER_STATUS_UPDATE_EVENT, (event: ConfirmedSubOrderEvent) => {
+      if (event.outletId !== outletId) return;
+      refreshOutletQueue();
+    });
     socket.on(SUBORDER_CONFIRMED_EVENT, (event: ConfirmedSubOrderEvent) => {
       if (event.outletId && event.outletId !== outletId) return;
 

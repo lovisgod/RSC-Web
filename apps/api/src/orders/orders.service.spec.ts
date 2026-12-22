@@ -139,6 +139,7 @@ function createService(input: {
   };
   const realtime = {
     emitOrderStatusUpdate: vi.fn(),
+    emitSuborderStatusUpdate: vi.fn(),
   };
   const claim = {
     query: vi.fn((sql: string) =>

@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { Server } from "socket.io";
 
-import type { MasterOrderStatus } from "../orders/order-status.enum";
+import type { MasterOrderStatus, SubOrderStatus } from "../orders/order-status.enum";
 import type { LatestLocation } from "../orders/orders.service";
 import type { MasterOrder } from "../orders/master-order.entity";
 import type { OrderLineItem } from "../orders/order-line-item.entity";
@@ -17,6 +17,15 @@ export interface OrderStatusUpdateEvent {
   status: MasterOrderStatus;
   updatedAt: Date;
   riderLocationTracking?: "START" | "STOP";
+}
+
+export interface SuborderStatusUpdateEvent {
+  masterOrderId: string;
+  subOrderId: string;
+  outletId: string;
+  status: SubOrderStatus;
+  masterStatus: MasterOrderStatus;
+  updatedAt: Date;
 }
 
 export type RiderLocationUpdateEvent = LatestLocation;
@@ -91,6 +100,11 @@ export class RealtimeService {
   emitSuborderConfirmed(event: ConfirmedSubOrderEvent): void {
     this.server?.to(outletRoom(event.outletId)).emit("suborder:confirmed", event);
     this.server?.to(platformAdminRoom()).emit("suborder:confirmed", event);
+  }
+
+  emitSuborderStatusUpdate(event: SuborderStatusUpdateEvent): void {
+    this.server?.to(outletRoom(event.outletId)).emit("suborder:status_update", event);
+    this.server?.to(platformAdminRoom()).emit("suborder:status_update", event);
   }
 
   emitAdminNotification(event: RealtimeNotificationEvent, outletIds: string[] = []): void {
