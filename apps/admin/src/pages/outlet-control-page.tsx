@@ -170,6 +170,7 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
       platformCommissionBps: Math.round(commissionPercent * 100),
       defaultVatBps: Math.round(vatPercent * 100),
       consumptionTaxBps: Math.round(consumptionTaxPercent * 100),
+      consumptionTaxEnabled: form.get("consumptionTaxEnabled") === "on",
       serviceFeeMinor: Math.round(serviceFeeNaira * 100),
     });
   }
@@ -334,6 +335,7 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
                     platformCharges.data.platformCommissionBps,
                     platformCharges.data.defaultVatBps,
                     platformCharges.data.consumptionTaxBps,
+                    platformCharges.data.consumptionTaxEnabled,
                     platformCharges.data.serviceFeeMinor,
                   ].join("-")}
                   className="charges-form"
@@ -382,6 +384,16 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
                       disabled={updatePlatformCharges.isPending}
                       required
                     />
+                  </label>
+                  <label className="field-label">
+                    <span className="sr-only">Consumption tax activation</span>
+                    <input
+                      type="checkbox"
+                      name="consumptionTaxEnabled"
+                      defaultChecked={platformCharges.data.consumptionTaxEnabled}
+                      disabled={updatePlatformCharges.isPending}
+                    />
+                    Activate consumption tax on new orders
                   </label>
                   <label className="field-label">
                     Service Fee (₦)

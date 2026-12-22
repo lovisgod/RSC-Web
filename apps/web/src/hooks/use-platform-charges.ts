@@ -72,6 +72,7 @@ export interface CalculateCartFeesParams {
     platformCommissionBps: number;
     defaultVatBps: number;
     consumptionTaxBps: number;
+    consumptionTaxEnabled: boolean;
     deliveryFeeMinor: number;
     serviceFeeMinor: number;
   };
@@ -112,7 +113,9 @@ export function calculateCartFees({
     const vatBps = outletVatBps > 0 ? outletVatBps : charges.defaultVatBps;
     return sum + Math.round((groupSubtotal * vatBps) / 10_000);
   }, 0);
-  const consumptionTax = Math.round((subtotal * charges.consumptionTaxBps) / 10_000);
+  const consumptionTax = Math.round(
+    (subtotal * (charges.consumptionTaxEnabled ? charges.consumptionTaxBps : 0)) / 10_000,
+  );
 
   const delivery =
     options.includeDelivery === false
@@ -152,6 +155,7 @@ export function calcCharges(
     platformCommissionBps: number;
     defaultVatBps: number;
     consumptionTaxBps: number;
+    consumptionTaxEnabled: boolean;
     deliveryFeeMinor: number;
     serviceFeeMinor: number;
   },
@@ -159,7 +163,9 @@ export function calcCharges(
 ) {
   const commission = Math.round((subtotalMinor * charges.platformCommissionBps) / 10_000);
   const vat = Math.round((subtotalMinor * charges.defaultVatBps) / 10_000);
-  const consumptionTax = Math.round((subtotalMinor * charges.consumptionTaxBps) / 10_000);
+  const consumptionTax = Math.round(
+    (subtotalMinor * (charges.consumptionTaxEnabled ? charges.consumptionTaxBps : 0)) / 10_000,
+  );
   const delivery = options.includeDelivery === false ? 0 : charges.deliveryFeeMinor;
   const service = charges.serviceFeeMinor;
   const total = subtotalMinor + commission + vat + consumptionTax + delivery + service;

@@ -257,7 +257,8 @@ describe(PaymentsService.name, () => {
     vi.spyOn(service, "getPlatformCharges").mockResolvedValue({
       platformCommissionBps: 1000,
       defaultVatBps: 750,
-      consumptionTaxBps: 0,
+      consumptionTaxBps: 500,
+      consumptionTaxEnabled: false,
       deliveryFeeMinor: 150000,
       serviceFeeMinor: 0,
       currency: "NGN",
@@ -485,7 +486,8 @@ describe(PaymentsService.name, () => {
     vi.spyOn(serviceWithRedis, "getPlatformCharges").mockResolvedValue({
       platformCommissionBps: 1000,
       defaultVatBps: 750,
-      consumptionTaxBps: 0,
+      consumptionTaxBps: 500,
+      consumptionTaxEnabled: false,
       deliveryFeeMinor: 150000,
       serviceFeeMinor: 0,
       currency: "NGN",
@@ -1599,6 +1601,7 @@ describe(PaymentsService.name, () => {
         platformCommissionBps: 1000,
         defaultVatBps: 750,
         consumptionTaxBps: 500,
+        consumptionTaxEnabled: true,
         deliveryFeeMinor: 150000,
         serviceFeeMinor: 0,
         currency: "NGN",

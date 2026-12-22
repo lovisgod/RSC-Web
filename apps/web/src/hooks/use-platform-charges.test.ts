@@ -7,11 +7,41 @@ const DEFAULT_CHARGES = {
   platformCommissionBps: 500, // 5%
   defaultVatBps: 750, // 7.5%
   consumptionTaxBps: 500, // 5%
+  consumptionTaxEnabled: true,
   deliveryFeeMinor: 230_000, // ₦2,300 platform fallback
   serviceFeeMinor: 0,
 };
 
 describe("calculateCartFees", () => {
+  it("keeps the configured tax dormant until activation", () => {
+    const cart: Cart = {
+      groups: [
+        {
+          outletId: "one",
+          outletName: "One",
+          items: [
+            {
+              id: "item",
+              name: "Rice",
+              notes: "",
+              quantity: 1,
+              unitPriceMinor: 100_000,
+              modifiers: [],
+            },
+          ],
+        },
+      ],
+      deliveryFeeMinor: 0,
+    };
+    const fees = calculateCartFees({
+      cart,
+      charges: { ...DEFAULT_CHARGES, consumptionTaxEnabled: false },
+    });
+    expect(fees.consumptionTax).toBe(0);
+    expect(fees.total).toBe(
+      fees.subtotal + fees.delivery + fees.vat + fees.commission + fees.service,
+    );
+  });
   it("calculates flat delivery fee from outlet pricing model instead of platform fallback", () => {
     const cart: Cart = {
       groups: [

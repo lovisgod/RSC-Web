@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsInt, IsOptional, Max, Min } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, Max, Min } from "class-validator";
 
 export class UpdatePlatformChargesDto {
   @ApiPropertyOptional({ example: 1000, description: "1000 = 10%" })
@@ -22,6 +22,13 @@ export class UpdatePlatformChargesDto {
   @Min(0)
   @Max(10_000)
   consumptionTaxBps?: number;
+
+  @ApiPropertyOptional({
+    description: "Activate consumption tax for new orders after checkout clients are updated",
+  })
+  @IsOptional()
+  @IsBoolean()
+  consumptionTaxEnabled?: boolean;
 
   @ApiPropertyOptional({ example: 150000, description: "Minor currency unit, e.g. kobo" })
   @IsOptional()
