@@ -2,10 +2,13 @@ import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import type { MasterOrderStatus, SubOrderStatus } from "@rsc/contracts";
 import { formatNaira } from "@rsc/ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GripVertical } from "lucide-react";
 import { useEffect, useState } from "react";
 import { printReceipt } from "../lib/native-bridge";
-import type { PosSubOrder } from "../lib/api";
+import { assignOutletRider, listOutletRiders, type PosSubOrder } from "../lib/api";
+import { useAuth } from "../hooks/use-auth";
+import { outletAdminKeys } from "../lib/query-keys";
 import { toastBus } from "../lib/toast-bus";
 import { ReceiptPreviewModal } from "./receipt-preview-modal";
 import { buildReceiptFromSubOrder } from "../lib/receipt";
@@ -487,6 +490,107 @@ function KitchenCard({ order, onAdvance, isAdvancing }: KanbanCardProps) {
 
 // ─── Ready card ───────────────────────────────────────────────────────────────
 
+function ReadyRiderAssignment({ order }: { order: PosSubOrder }) {
+  const outletId = useAuth().user?.outletId ?? "";
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState("");
+  const [pending, setPending] = useState(false);
+  const {
+    data: riders = [],
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["outlet", outletId, "riders"],
+    queryFn: listOutletRiders,
+    enabled: open && Boolean(outletId),
+  });
+
+  if (order.deliveryMode !== "DELIVERY" || order.riderId || order.masterOrderStatus !== "READY") {
+    return null;
+  }
+
+  async function assign() {
+    if (!selected || pending) return;
+    setPending(true);
+    try {
+      await assignOutletRider(order.masterOrderId, selected);
+      toastBus.emit("Rider assigned", "success");
+      setOpen(false);
+      await queryClient.invalidateQueries({ queryKey: outletAdminKeys.orders(outletId) });
+    } catch (error) {
+      toastBus.emit(error instanceof Error ? error.message : "Could not assign rider", "error");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 border-t border-slate-100 pt-3">
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Assign rider
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <label
+            htmlFor={`rider-${order.id}`}
+            className="block text-xs font-semibold text-slate-700"
+          >
+            Rider for order {order.masterOrderId.slice(0, 8).toUpperCase()}
+          </label>
+          <select
+            id={`rider-${order.id}`}
+            value={selected}
+            onChange={(event) => setSelected(event.target.value)}
+            disabled={isLoading || pending}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="">Select rider</option>
+            {riders
+              .filter((rider) => rider.riderStatus === "AVAILABLE")
+              .map((rider) => (
+                <option key={rider.id} value={rider.id}>
+                  {rider.name}
+                </option>
+              ))}
+          </select>
+          {isError && (
+            <p role="alert" className="text-xs text-red-600">
+              Could not load riders.
+            </p>
+          )}
+          <p className="text-[11px] leading-4 text-slate-500">
+            Rider app and tracker must both be online.
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void assign()}
+              disabled={!selected || pending}
+              className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              {pending ? "Assigning..." : "Assign rider"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              disabled={pending}
+              className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReadyCard({ order, isAdvancing }: Pick<KanbanCardProps, "order" | "isAdvancing">) {
   const badge = (
     <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-600">
@@ -509,6 +613,12 @@ function ReadyCard({ order, isAdvancing }: Pick<KanbanCardProps, "order" | "isAd
         <p className="mt-1 text-[11px] leading-4 text-slate-400">
           Verify the pickup code above before releasing this order.
         </p>
+        {order.riderId && (
+          <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+            Assigned rider: {order.riderName ?? `#${order.riderId.slice(0, 8).toUpperCase()}`}
+          </p>
+        )}
+        <ReadyRiderAssignment order={order} />
       </div>
     </CardShell>
   );

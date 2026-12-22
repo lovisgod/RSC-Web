@@ -8,7 +8,6 @@ const DEFAULT_CHARGES = {
   defaultVatBps: 750, // 7.5%
   consumptionTaxBps: 500, // 5%
   consumptionTaxEnabled: true,
-  singleFlatDeliveryEnabled: true,
   deliveryFeeMinor: 230_000, // ₦2,300 platform fallback
   serviceFeeMinor: 0,
 };
@@ -173,12 +172,6 @@ describe("calculateCartFees", () => {
 
     expect(fees.subtotal).toBe(25_419_00);
     expect(fees.delivery).toBe(DEFAULT_CHARGES.deliveryFeeMinor);
-    const legacyFees = calculateCartFees({
-      cart,
-      charges: { ...DEFAULT_CHARGES, deliveryFeeMinor: 100_000, singleFlatDeliveryEnabled: false },
-      outletById,
-    });
-    expect(legacyFees.delivery).toBe(230_000); // 70k + 70k + 90k before activation
     expect(fees.total).toBe(
       fees.subtotal +
         fees.delivery +

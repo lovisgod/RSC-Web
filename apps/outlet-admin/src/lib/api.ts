@@ -347,6 +347,7 @@ export interface PosSubOrder {
   id: string;
   masterOrderId: string;
   riderId?: string | null;
+  riderName?: string | null;
   masterOrderStatus: MasterOrderStatus;
   status: SubOrderStatus;
   pickupCode?: string;
@@ -369,6 +370,7 @@ function toSubOrders(data: AdminOrdersResult, outletId: string): PosSubOrder[] {
         id: sub.id,
         masterOrderId: order.id,
         riderId: order.riderId,
+        ...(order.riderName !== undefined ? { riderName: order.riderName } : {}),
         masterOrderStatus: order.status,
         status: sub.status as SubOrderStatus,
         ...(sub.pickupCode ? { pickupCode: sub.pickupCode } : {}),

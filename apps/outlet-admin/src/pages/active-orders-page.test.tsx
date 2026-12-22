@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { assignOutletRider, riderCollect, type PosSubOrder } from "../lib/api";
+import { riderCollect, type PosSubOrder } from "../lib/api";
 import { ActiveOrdersPage } from "./active-orders-page";
 
 const { queue } = vi.hoisted(() => ({ queue: { orders: [] as PosSubOrder[], role: "ADMIN" } }));
@@ -20,10 +20,6 @@ vi.mock("../components/kanban-column", () => ({
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
   riderCollect: vi.fn(),
-  assignOutletRider: vi.fn(),
-  listOutletRiders: vi
-    .fn()
-    .mockResolvedValue([{ id: "rider-1", name: "Rider One", riderStatus: "AVAILABLE" }]),
 }));
 
 function readyOrder(id: string, masterOrderId: string, pickupCode: string): PosSubOrder {
@@ -57,17 +53,6 @@ describe("pickup code entry", () => {
     queue.role = "ADMIN";
   });
   afterEach(cleanup);
-
-  it("lets an outlet admin select a rider for a ready delivery", async () => {
-    queue.orders = [readyOrder("sub-1", "master-1", "123456")];
-    showPage();
-    await screen.findByRole("option", { name: "Rider One" });
-    fireEvent.change(await screen.findByLabelText("Rider for order master-1"), {
-      target: { value: "rider-1" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Assign rider" }));
-    await waitFor(() => expect(assignOutletRider).toHaveBeenCalledWith("master-1", "rider-1"));
-  });
 
   it("previews the exact order and confirms it without an order picker", async () => {
     queue.orders = [

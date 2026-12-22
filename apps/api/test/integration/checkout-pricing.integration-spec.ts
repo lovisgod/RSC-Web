@@ -58,7 +58,6 @@ describe("two outlet checkout pricing", () => {
       defaultVatBps: 750,
       consumptionTaxBps: 500,
       consumptionTaxEnabled: true,
-      singleFlatDeliveryEnabled: true,
       deliveryFeeMinor: 150_000,
       serviceFeeMinor: 0,
     });

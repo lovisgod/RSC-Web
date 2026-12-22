@@ -70,7 +70,6 @@ export interface PlatformCharges {
   defaultVatBps: number;
   consumptionTaxBps: number;
   consumptionTaxEnabled: boolean;
-  singleFlatDeliveryEnabled: boolean;
   deliveryFeeMinor: number;
   serviceFeeMinor: number;
   currency: "NGN";
@@ -81,7 +80,6 @@ interface PlatformChargesRow {
   defaultVatBps: number;
   consumptionTaxBps: number;
   consumptionTaxEnabled: boolean;
-  singleFlatDeliveryEnabled: boolean;
   deliveryFeeMinor: number;
   serviceFeeMinor: number;
   currency: "NGN";
@@ -205,7 +203,6 @@ export class PaymentsService {
           default_vat_bps AS "defaultVatBps",
           consumption_tax_bps AS "consumptionTaxBps",
           consumption_tax_enabled AS "consumptionTaxEnabled",
-          single_flat_delivery_enabled AS "singleFlatDeliveryEnabled",
           delivery_fee_minor AS "deliveryFeeMinor",
           service_fee_minor AS "serviceFeeMinor",
           currency
@@ -225,8 +222,6 @@ export class PaymentsService {
       defaultVatBps: input.defaultVatBps ?? current.defaultVatBps,
       consumptionTaxBps: input.consumptionTaxBps ?? current.consumptionTaxBps,
       consumptionTaxEnabled: input.consumptionTaxEnabled ?? current.consumptionTaxEnabled,
-      singleFlatDeliveryEnabled:
-        input.singleFlatDeliveryEnabled ?? current.singleFlatDeliveryEnabled,
       deliveryFeeMinor: input.deliveryFeeMinor ?? current.deliveryFeeMinor,
       serviceFeeMinor: input.serviceFeeMinor ?? current.serviceFeeMinor,
       currency: "NGN" as const,
@@ -239,19 +234,17 @@ export class PaymentsService {
           default_vat_bps,
           consumption_tax_bps,
           consumption_tax_enabled,
-          single_flat_delivery_enabled,
           delivery_fee_minor,
           service_fee_minor,
           currency,
           updated_at
         )
-        VALUES (1, $1, $2, $3, $4, $5, $6, $7, 'NGN', now())
+        VALUES (1, $1, $2, $3, $4, $5, $6, 'NGN', now())
         ON CONFLICT (id) DO UPDATE SET
           platform_commission_bps = EXCLUDED.platform_commission_bps,
           default_vat_bps = EXCLUDED.default_vat_bps,
           consumption_tax_bps = EXCLUDED.consumption_tax_bps,
           consumption_tax_enabled = EXCLUDED.consumption_tax_enabled,
-          single_flat_delivery_enabled = EXCLUDED.single_flat_delivery_enabled,
           delivery_fee_minor = EXCLUDED.delivery_fee_minor,
           service_fee_minor = EXCLUDED.service_fee_minor,
           updated_at = now()
@@ -260,7 +253,6 @@ export class PaymentsService {
           default_vat_bps AS "defaultVatBps",
           consumption_tax_bps AS "consumptionTaxBps",
           consumption_tax_enabled AS "consumptionTaxEnabled",
-          single_flat_delivery_enabled AS "singleFlatDeliveryEnabled",
           delivery_fee_minor AS "deliveryFeeMinor",
           service_fee_minor AS "serviceFeeMinor",
           currency
@@ -270,7 +262,6 @@ export class PaymentsService {
         next.defaultVatBps,
         next.consumptionTaxBps,
         next.consumptionTaxEnabled,
-        next.singleFlatDeliveryEnabled,
         next.deliveryFeeMinor,
         next.serviceFeeMinor,
       ],
@@ -285,7 +276,6 @@ export class PaymentsService {
       defaultVatBps: this.vatBps,
       consumptionTaxBps: 500,
       consumptionTaxEnabled: false,
-      singleFlatDeliveryEnabled: false,
       deliveryFeeMinor: this.deliveryFeeMinor,
       serviceFeeMinor: 0,
       currency: "NGN" as const,
@@ -428,7 +418,6 @@ export class PaymentsService {
             return { pricingModel: outlet?.deliveryPricingModel, feeMinor: fee };
           }),
           platformCharges.deliveryFeeMinor,
-          platformCharges.singleFlatDeliveryEnabled,
         );
       }
       const serviceFeeMinor = platformCharges.serviceFeeMinor;

@@ -50,7 +50,7 @@ export interface LatestLocation {
 
 export interface AdminOrderListResult {
   orders: Array<{
-    order: MasterOrder;
+    order: MasterOrder & { riderName?: string | null };
     subOrders: SerializedSubOrder[];
     lineItems: OrderLineItem[];
   }>;
@@ -294,6 +294,13 @@ export class OrdersService {
       order: { createdAt: "ASC" },
     });
     const subOrderIds = subOrders.map((subOrder) => subOrder.id);
+    const assignedRiderIds = [
+      ...new Set(orders.map((order) => order.riderId).filter((id): id is string => Boolean(id))),
+    ];
+    const assignedRiders = assignedRiderIds.length
+      ? await this.users.findBy({ id: In(assignedRiderIds), role: UserRole.RIDER })
+      : [];
+    const riderNames = new Map(assignedRiders.map((rider) => [rider.id, rider.name]));
     const lineItems =
       subOrderIds.length > 0
         ? await this.lineItems.find({
@@ -308,9 +315,12 @@ export class OrdersService {
 
     return {
       orders: orders.map((order) => ({
-        order: this.withTakeoutPickupCode(
-          order,
-          subOrders.filter((subOrder) => subOrder.masterOrderId === order.id),
+        order: Object.assign(
+          this.withTakeoutPickupCode(
+            order,
+            subOrders.filter((subOrder) => subOrder.masterOrderId === order.id),
+          ),
+          { riderName: order.riderId ? (riderNames.get(order.riderId) ?? null) : null },
         ),
         subOrders: subOrders
           .filter((subOrder) => subOrder.masterOrderId === order.id)

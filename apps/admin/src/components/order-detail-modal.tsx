@@ -175,24 +175,31 @@ export function OrderDetailModal({ item, outletById, onClose }: Props) {
         {/* ── Body ─────────────────────────────────────────── */}
         <div className="modal__body order-modal__body">
           {canAssign && (
-            <div>
-              <label>
-                Rider{" "}
-                <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-                  <option value="">Select a rider</option>
-                  {riders.data?.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} {r.plateNumber}
-                    </option>
-                  ))}
-                </select>
-              </label>{" "}
-              <Button
-                disabled={!selected || assignment.isPending}
-                onClick={() => assignment.mutate()}
-              >
-                Assign rider
-              </Button>
+            <div className="order-modal__assignment">
+              <div className="order-modal__assignment-heading">
+                <strong>Assign rider</strong>
+                <span>Choose an available rider for this order.</span>
+              </div>
+              <div className="order-modal__assignment-controls">
+                <label className="order-modal__assignment-label">
+                  Rider
+                  <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+                    <option value="">Select a rider</option>
+                    {riders.data?.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} {r.plateNumber}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Button
+                  className="order-modal__assignment-button"
+                  disabled={!selected || assignment.isPending}
+                  onClick={() => assignment.mutate()}
+                >
+                  Assign rider
+                </Button>
+              </div>
             </div>
           )}
           {/* Meta row */}

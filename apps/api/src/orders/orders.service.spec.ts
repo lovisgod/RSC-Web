@@ -45,6 +45,7 @@ function createService(input: {
 }) {
   const queryBuilder = createMasterOrderQueryBuilder(input.orders ?? [], input.total ?? 0);
   const users = {
+    findBy: vi.fn().mockResolvedValue(input.riders ?? []),
     findOne: vi.fn(({ where }: { where: Partial<Customer> }) => {
       if (where.role === UserRole.ADMIN || where.role === UserRole.KITCHEN) {
         return Promise.resolve(
@@ -660,6 +661,26 @@ describe(OrdersService.name, () => {
 
     expect(result.orders[0]?.order.deliveryCode).toBe("123456");
     expect(result.orders[0]?.subOrders[0]?.pickupCode).toBe("123456");
+  });
+
+  it("includes the assigned rider name in an outlet admin order", async () => {
+    const riderId = "7e8ef06b-0f06-440e-80dc-554c4e47e8d2";
+    const order = Object.assign(new MasterOrder(), {
+      id: "50296ef7-fb39-4b42-ae55-81caec8efd21",
+      riderId,
+      status: MasterOrderStatus.READY,
+      createdAt: new Date("2026-07-02T08:00:00.000Z"),
+    });
+    const rider = Object.assign(new Customer(), { id: riderId, name: "Rider One" });
+    const { service } = createService({
+      adminOutletId: outletId,
+      orders: [order],
+      riders: [rider],
+    });
+
+    const result = await service.listAdmin(adminUser, {});
+
+    expect(result.orders[0]?.order.riderName).toBe("Rider One");
   });
 
   it("allows super admins to filter by outlet and sub-order status", async () => {

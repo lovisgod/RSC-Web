@@ -48,9 +48,7 @@
   orders retain zero consumption tax.
 - When every outlet in a delivery order uses the FLAT pricing model, the master
   order pays the platform's flat delivery fee once, including single-outlet
-  orders, after `singleFlatDeliveryEnabled` is activated. It defaults to false
-  so older checkout clients continue to match the per-outlet sum. PER_KM and
-  PER_LOCATION orders retain their existing per-outlet fee calculation;
+  orders. PER_KM and PER_LOCATION orders retain their existing per-outlet fee calculation;
   mixed-model orders also retain the existing sum pending a separate pricing
   rule.
 
@@ -67,14 +65,3 @@
    reconciles with 5% of the pre-discount item subtotal.
 4. To stop new tax charges during rollback, disable the flag. Existing order
    snapshots and payment/refund amounts remain unchanged.
-
-## Single flat delivery release sequence
-
-1. Deploy the migration and API/web with `singleFlatDeliveryEnabled` false.
-   Verify current checkout totals still use the per-outlet sum.
-2. Update every checkout client to read the platform flag and quote one
-   platform flat fee when all outlets use FLAT pricing.
-3. After clients are deployed and tested, a super admin activates the flag.
-   Verify one and three outlet quotes against the server with a fake payment.
-4. Disable the flag to restore the previous calculation for future orders.
-   Historical paid totals remain snapshotted and unchanged.

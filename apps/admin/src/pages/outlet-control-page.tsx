@@ -171,7 +171,6 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
       defaultVatBps: Math.round(vatPercent * 100),
       consumptionTaxBps: Math.round(consumptionTaxPercent * 100),
       consumptionTaxEnabled: form.get("consumptionTaxEnabled") === "on",
-      singleFlatDeliveryEnabled: form.get("singleFlatDeliveryEnabled") === "on",
       serviceFeeMinor: Math.round(serviceFeeNaira * 100),
     });
   }
@@ -337,7 +336,6 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
                     platformCharges.data.defaultVatBps,
                     platformCharges.data.consumptionTaxBps,
                     platformCharges.data.consumptionTaxEnabled,
-                    platformCharges.data.singleFlatDeliveryEnabled,
                     platformCharges.data.serviceFeeMinor,
                   ].join("-")}
                   className="charges-form"
@@ -396,16 +394,6 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
                       disabled={updatePlatformCharges.isPending}
                     />
                     Activate consumption tax on new orders
-                  </label>
-                  <label className="field-label">
-                    <span className="sr-only">Single flat delivery activation</span>
-                    <input
-                      type="checkbox"
-                      name="singleFlatDeliveryEnabled"
-                      defaultChecked={platformCharges.data.singleFlatDeliveryEnabled}
-                      disabled={updatePlatformCharges.isPending}
-                    />
-                    Charge one platform flat delivery fee per order
                   </label>
                   <label className="field-label">
                     Service Fee (₦)
