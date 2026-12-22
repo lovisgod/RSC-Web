@@ -85,3 +85,14 @@ export function calculateOutletDeliveryFee(params: CalculateOutletDeliveryFeePar
 
   return params.flatFeeMinor ?? fallback;
 }
+
+export function combineOutletDeliveryFees(
+  fees: Array<{ pricingModel?: string | null | undefined; feeMinor: number }>,
+  platformFlatFeeMinor: number,
+): number {
+  if (fees.length === 0) return 0;
+  if (fees.every(({ pricingModel }) => (pricingModel ?? "FLAT") === "FLAT")) {
+    return platformFlatFeeMinor;
+  }
+  return fees.reduce((sum, { feeMinor }) => sum + feeMinor, 0);
+}

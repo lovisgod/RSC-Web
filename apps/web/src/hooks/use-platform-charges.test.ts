@@ -6,6 +6,7 @@ import { calculateCartFees, type OutletDeliveryPricingInfo } from "./use-platfor
 const DEFAULT_CHARGES = {
   platformCommissionBps: 500, // 5%
   defaultVatBps: 750, // 7.5%
+  consumptionTaxBps: 500, // 5%
   deliveryFeeMinor: 230_000, // ₦2,300 platform fallback
   serviceFeeMinor: 0,
 };
@@ -50,15 +51,21 @@ describe("calculateCartFees", () => {
     });
 
     expect(fees.subtotal).toBe(22_150_00);
-    expect(fees.delivery).toBe(70_000); // ₦700, NOT ₦2,300!
+    expect(fees.delivery).toBe(DEFAULT_CHARGES.deliveryFeeMinor);
+    expect(fees.consumptionTax).toBe(Math.round((fees.subtotal * 500) / 10_000));
     expect(fees.vat).toBe(Math.round((22_150_00 * 750) / 10_000)); // Falls back to default platform VAT
     expect(fees.commission).toBe(Math.round((22_150_00 * 500) / 10_000)); // 5%
     expect(fees.total).toBe(
-      fees.subtotal + fees.delivery + fees.vat + fees.commission + fees.service,
+      fees.subtotal +
+        fees.delivery +
+        fees.vat +
+        fees.consumptionTax +
+        fees.commission +
+        fees.service,
     );
   });
 
-  it("sums flat delivery fees for multiple outlets in multi-kitchen fulfillment", () => {
+  it("charges one platform flat delivery fee for multiple outlets", () => {
     const cart: Cart = {
       groups: [
         {
@@ -89,6 +96,20 @@ describe("calculateCartFees", () => {
             },
           ],
         },
+        {
+          outletId: "outlet-third",
+          outletName: "Third Kitchen",
+          items: [
+            {
+              id: "item-3",
+              name: "Rice",
+              notes: "",
+              quantity: 1,
+              unitPriceMinor: 1_000_00,
+              modifiers: [],
+            },
+          ],
+        },
       ],
       deliveryFeeMinor: 0,
     };
@@ -110,6 +131,7 @@ describe("calculateCartFees", () => {
           deliveryFeeMinor: 70_000, // ₦700
         },
       ],
+      ["outlet-third", { deliveryPricingModel: "FLAT", deliveryFeeMinor: 90_000 }],
     ]);
 
     const fees = calculateCartFees({
@@ -118,10 +140,15 @@ describe("calculateCartFees", () => {
       outletById,
     });
 
-    expect(fees.subtotal).toBe(24_419_00);
-    expect(fees.delivery).toBe(140_000); // ₦700 + ₦700 = ₦1,400
+    expect(fees.subtotal).toBe(25_419_00);
+    expect(fees.delivery).toBe(DEFAULT_CHARGES.deliveryFeeMinor);
     expect(fees.total).toBe(
-      fees.subtotal + fees.delivery + fees.vat + fees.commission + fees.service,
+      fees.subtotal +
+        fees.delivery +
+        fees.vat +
+        fees.consumptionTax +
+        fees.commission +
+        fees.service,
     );
   });
 

@@ -318,6 +318,7 @@ export function FulfillmentStep({
   const deliveryFee = fees?.delivery ?? 0;
   const serviceFee = fees?.service ?? platformCharges?.serviceFeeMinor ?? 0;
   const vat = fees?.vat ?? 0;
+  const consumptionTax = fees?.consumptionTax ?? 0;
   const platformCommission = fees?.commission ?? 0;
   const grandTotal = fees?.total ?? 0;
 
@@ -357,6 +358,7 @@ export function FulfillmentStep({
         deliveryFeeMinor: deliveryFee,
         serviceFeeMinor: serviceFee,
         vatMinor: vat,
+        consumptionTaxMinor: consumptionTax,
         platformCommissionMinor: platformCommission,
         totalMinor: grandTotal,
         returnUrl:

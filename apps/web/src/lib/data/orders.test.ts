@@ -19,6 +19,7 @@ function order(status: string): Order {
     deliveryFeeMinor: 0,
     serviceFeeMinor: 0,
     vatMinor: 0,
+    consumptionTaxMinor: 0,
     discountMinor: 0,
     totalMinor: 1_000,
     currency: "NGN",

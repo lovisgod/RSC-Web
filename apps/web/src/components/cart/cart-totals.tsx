@@ -74,6 +74,16 @@ export function CartTotals({ cart }: { cart: Cart }) {
         <div className="flex justify-between text-sm text-gray-500">
           <span>
             {charges
+              ? `Consumption tax (${pctFromBps(charges.consumptionTaxBps)}%)`
+              : "Consumption tax"}
+          </span>
+          <span className="font-medium text-gray-900">
+            {fees ? formatNaira(fees.consumptionTax) : "—"}
+          </span>
+        </div>
+        <div className="flex justify-between text-sm text-gray-500">
+          <span>
+            {charges
               ? `Platform commission (${pctFromBps(charges.platformCommissionBps)}%)`
               : "Platform commission"}
           </span>

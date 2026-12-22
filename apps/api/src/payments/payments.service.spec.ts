@@ -254,6 +254,14 @@ describe(PaymentsService.name, () => {
       realtime as unknown as RealtimeService,
       notifications as unknown as NotificationsService,
     );
+    vi.spyOn(service, "getPlatformCharges").mockResolvedValue({
+      platformCommissionBps: 1000,
+      defaultVatBps: 750,
+      consumptionTaxBps: 0,
+      deliveryFeeMinor: 150000,
+      serviceFeeMinor: 0,
+      currency: "NGN",
+    });
   });
 
   it("allows delivery checkout based on the platform geofence instead of outlet radius", async () => {
@@ -474,6 +482,14 @@ describe(PaymentsService.name, () => {
       notifications as unknown as NotificationsService,
       mockRedis as never,
     );
+    vi.spyOn(serviceWithRedis, "getPlatformCharges").mockResolvedValue({
+      platformCommissionBps: 1000,
+      defaultVatBps: 750,
+      consumptionTaxBps: 0,
+      deliveryFeeMinor: 150000,
+      serviceFeeMinor: 0,
+      currency: "NGN",
+    });
 
     dataSource.transaction.mockImplementation((callback: (manager: unknown) => unknown) =>
       callback({
@@ -1577,6 +1593,23 @@ describe(PaymentsService.name, () => {
       platformCommissionMinor: 45000,
       totalMinor: 678750,
     };
+
+    it("calculates consumption tax on the original item subtotal", async () => {
+      vi.spyOn(service, "getPlatformCharges").mockResolvedValueOnce({
+        platformCommissionBps: 1000,
+        defaultVatBps: 750,
+        consumptionTaxBps: 500,
+        deliveryFeeMinor: 150000,
+        serviceFeeMinor: 0,
+        currency: "NGN",
+      });
+      await expect(
+        service.initiate(
+          { id: customerId, role: UserRole.CUSTOMER, sessionId: "s1", accessTokenId: "a1" },
+          { ...validPayload, consumptionTaxMinor: 0 },
+        ),
+      ).rejects.toThrow(/Consumption tax mismatch: expected 22500/);
+    });
 
     it("throws BadRequestException on subtotalMinor mismatch", async () => {
       await expect(

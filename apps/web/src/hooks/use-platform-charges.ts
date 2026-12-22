@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   calculateOutletDeliveryFee,
+  combineOutletDeliveryFees,
   getMenuItemCurrentPriceMinor,
   type DeliveryLocationFee,
   type DeliveryPricingModel,
@@ -70,6 +71,7 @@ export interface CalculateCartFeesParams {
   charges: {
     platformCommissionBps: number;
     defaultVatBps: number;
+    consumptionTaxBps: number;
     deliveryFeeMinor: number;
     serviceFeeMinor: number;
   };
@@ -110,33 +112,37 @@ export function calculateCartFees({
     const vatBps = outletVatBps > 0 ? outletVatBps : charges.defaultVatBps;
     return sum + Math.round((groupSubtotal * vatBps) / 10_000);
   }, 0);
+  const consumptionTax = Math.round((subtotal * charges.consumptionTaxBps) / 10_000);
 
   const delivery =
     options.includeDelivery === false
       ? 0
-      : cart.groups.reduce((sum, group) => {
-          const outlet = outletById?.get(group.outletId);
-          const fee = calculateOutletDeliveryFee({
-            pricingModel: outlet?.deliveryPricingModel ?? undefined,
-            flatFeeMinor: outlet?.deliveryFeeMinor ?? undefined,
-            baseFeeMinor: outlet?.deliveryBaseFeeMinor ?? undefined,
-            pricePerKmMinor: outlet?.deliveryPricePerKmMinor ?? undefined,
-            locationFees: outlet?.deliveryLocationFees ?? undefined,
-            outletLatitude: outlet?.latitude ?? undefined,
-            outletLongitude: outlet?.longitude ?? undefined,
-            deliveryLatitude: options.deliveryLatitude ?? undefined,
-            deliveryLongitude: options.deliveryLongitude ?? undefined,
-            zoneId: options.zoneId ?? undefined,
-            zoneName: options.zoneName ?? undefined,
-            fallbackFeeMinor: charges.deliveryFeeMinor,
-          });
-          return sum + fee;
-        }, 0);
+      : combineOutletDeliveryFees(
+          cart.groups.map((group) => {
+            const outlet = outletById?.get(group.outletId);
+            const fee = calculateOutletDeliveryFee({
+              pricingModel: outlet?.deliveryPricingModel ?? undefined,
+              flatFeeMinor: outlet?.deliveryFeeMinor ?? undefined,
+              baseFeeMinor: outlet?.deliveryBaseFeeMinor ?? undefined,
+              pricePerKmMinor: outlet?.deliveryPricePerKmMinor ?? undefined,
+              locationFees: outlet?.deliveryLocationFees ?? undefined,
+              outletLatitude: outlet?.latitude ?? undefined,
+              outletLongitude: outlet?.longitude ?? undefined,
+              deliveryLatitude: options.deliveryLatitude ?? undefined,
+              deliveryLongitude: options.deliveryLongitude ?? undefined,
+              zoneId: options.zoneId ?? undefined,
+              zoneName: options.zoneName ?? undefined,
+              fallbackFeeMinor: charges.deliveryFeeMinor,
+            });
+            return { pricingModel: outlet?.deliveryPricingModel, feeMinor: fee };
+          }),
+          charges.deliveryFeeMinor,
+        );
 
   const service = charges.serviceFeeMinor;
-  const total = subtotal + commission + vat + delivery + service;
+  const total = subtotal + commission + vat + consumptionTax + delivery + service;
 
-  return { subtotal, commission, vat, delivery, service, total, groupSubtotals };
+  return { subtotal, commission, vat, consumptionTax, delivery, service, total, groupSubtotals };
 }
 
 /** Calculate all fees from subtotal + platform charges (all values in minor units / kobo). */
@@ -145,6 +151,7 @@ export function calcCharges(
   charges: {
     platformCommissionBps: number;
     defaultVatBps: number;
+    consumptionTaxBps: number;
     deliveryFeeMinor: number;
     serviceFeeMinor: number;
   },
@@ -152,8 +159,9 @@ export function calcCharges(
 ) {
   const commission = Math.round((subtotalMinor * charges.platformCommissionBps) / 10_000);
   const vat = Math.round((subtotalMinor * charges.defaultVatBps) / 10_000);
+  const consumptionTax = Math.round((subtotalMinor * charges.consumptionTaxBps) / 10_000);
   const delivery = options.includeDelivery === false ? 0 : charges.deliveryFeeMinor;
   const service = charges.serviceFeeMinor;
-  const total = subtotalMinor + commission + vat + delivery + service;
-  return { commission, vat, delivery, service, total };
+  const total = subtotalMinor + commission + vat + consumptionTax + delivery + service;
+  return { commission, vat, consumptionTax, delivery, service, total };
 }

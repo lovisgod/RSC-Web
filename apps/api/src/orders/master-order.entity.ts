@@ -42,6 +42,9 @@ export class MasterOrder {
   @Column({ name: "vat_minor", type: "integer", default: 0 })
   vatMinor!: number;
 
+  @Column({ name: "consumption_tax_minor", type: "integer", default: 0 })
+  consumptionTaxMinor!: number;
+
   @Column({ name: "discount_minor", type: "integer", default: 0 })
   discountMinor!: number;
 

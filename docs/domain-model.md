@@ -36,3 +36,15 @@
 - Status strings are uppercase API values; presentation labels live in UI code.
 - Historical order lines carry snapshots. Catalog objects remain links, not
   historical truth.
+
+## Checkout charges
+
+- Consumption tax for new orders is calculated on the pre-discount item subtotal
+  using the platform rate (500 basis points by default, configurable by super
+  admins). The charged amount is snapshotted on the master order; migrated
+  historical orders retain zero consumption tax.
+- When every outlet in a delivery order uses the FLAT pricing model, the master
+  order pays the platform's flat delivery fee once, including single-outlet
+  orders. PER_KM and PER_LOCATION orders retain their existing per-outlet fee
+  calculation; mixed-model orders also retain the existing sum pending a
+  separate pricing rule.

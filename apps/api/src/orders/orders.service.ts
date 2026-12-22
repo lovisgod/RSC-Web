@@ -354,6 +354,7 @@ export class OrdersService {
       deliveryFeeMinor: order.deliveryFeeMinor,
       serviceFeeMinor: order.serviceFeeMinor,
       vatMinor: order.vatMinor,
+      consumptionTaxMinor: order.consumptionTaxMinor,
       platformCommissionMinor,
       totalMinor: order.totalMinor,
     };
@@ -1111,6 +1112,7 @@ export class OrdersService {
       deliveryFeeMinor: totals.deliveryFeeMinor,
       serviceFeeMinor: totals.serviceFeeMinor,
       vatMinor: totals.vatMinor,
+      consumptionTaxMinor: totals.consumptionTaxMinor,
       discountMinor: totals.discountMinor,
       totalMinor: totals.totalMinor,
       deliveryCode: splitKind === "FAILED" ? null : order.deliveryCode,
@@ -1179,6 +1181,11 @@ export class OrdersService {
     const subtotalMinor = subOrders.reduce((sum, subOrder) => sum + subOrder.subtotalMinor, 0);
     const commissionMinor = subOrders.reduce((sum, subOrder) => sum + subOrder.commissionMinor, 0);
     const vatMinor = this.allocateBySubtotal(order.vatMinor, subtotalMinor, order.subtotalMinor);
+    const consumptionTaxMinor = this.allocateBySubtotal(
+      order.consumptionTaxMinor ?? 0,
+      subtotalMinor,
+      order.subtotalMinor,
+    );
     const discountMinor = this.allocateBySubtotal(
       order.discountMinor,
       subtotalMinor,
@@ -1190,6 +1197,7 @@ export class OrdersService {
       subtotalMinor +
       commissionMinor +
       vatMinor +
+      consumptionTaxMinor +
       deliveryFeeMinor +
       serviceFeeMinor -
       discountMinor;
@@ -1199,6 +1207,7 @@ export class OrdersService {
       deliveryFeeMinor,
       serviceFeeMinor,
       vatMinor,
+      consumptionTaxMinor,
       discountMinor,
       totalMinor: Math.max(0, totalMinor),
     };

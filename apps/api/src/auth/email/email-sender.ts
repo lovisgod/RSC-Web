@@ -65,6 +65,7 @@ export interface SendOrderReceiptEmailInput {
     subtotalMinor: number;
     deliveryFeeMinor: number;
     vatMinor: number;
+    consumptionTaxMinor?: number;
     platformCommissionMinor?: number;
     serviceFeeMinor?: number;
     discountMinor?: number;

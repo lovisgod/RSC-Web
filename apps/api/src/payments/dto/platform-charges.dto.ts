@@ -16,6 +16,13 @@ export class UpdatePlatformChargesDto {
   @Max(10_000)
   defaultVatBps?: number;
 
+  @ApiPropertyOptional({ example: 500, description: "500 = 5% of original item subtotal" })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10_000)
+  consumptionTaxBps?: number;
+
   @ApiPropertyOptional({ example: 150000, description: "Minor currency unit, e.g. kobo" })
   @IsOptional()
   @IsInt()

@@ -122,6 +122,12 @@ export class InitiatePaymentDto {
   @Min(0)
   vatMinor!: number;
 
+  @ApiPropertyOptional({ example: 25000 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  consumptionTaxMinor?: number;
+
   @ApiPropertyOptional({ example: 0 })
   @IsOptional()
   @IsInt()

@@ -532,6 +532,7 @@ export const initiatePaymentInputSchema = z
     deliveryFeeMinor: z.int().nonnegative(),
     serviceFeeMinor: z.int().nonnegative(),
     vatMinor: z.int().nonnegative(),
+    consumptionTaxMinor: z.int().nonnegative().optional(),
     discountMinor: z.int().nonnegative().optional(),
     platformCommissionMinor: z.int().nonnegative(),
     totalMinor: z.int().nonnegative(),
@@ -557,6 +558,7 @@ export const initiatePaymentResultSchema = z.object({
     deliveryFeeMinor: z.int().nonnegative(),
     serviceFeeMinor: z.int().nonnegative(),
     vatMinor: z.int().nonnegative(),
+    consumptionTaxMinor: z.int().nonnegative().default(0),
     discountMinor: z.int().nonnegative(),
     platformCommissionMinor: z.int().nonnegative(),
     totalMinor: z.int().nonnegative(),
@@ -864,6 +866,18 @@ export function calculateOutletDeliveryFee(params: CalculateOutletDeliveryFeePar
   return params.flatFeeMinor ?? fallback;
 }
 
+/** One trip charge for a master order whose outlets all use flat pricing. */
+export function combineOutletDeliveryFees(
+  fees: Array<{ pricingModel?: DeliveryPricingModel | null | undefined; feeMinor: number }>,
+  platformFlatFeeMinor: number,
+): number {
+  if (fees.length === 0) return 0;
+  if (fees.every(({ pricingModel }) => (pricingModel ?? "FLAT") === "FLAT")) {
+    return platformFlatFeeMinor;
+  }
+  return fees.reduce((sum, { feeMinor }) => sum + feeMinor, 0);
+}
+
 export const outletSummarySchema = z
   .object({
     id: z.uuid(),
@@ -1016,6 +1030,7 @@ export const adminOrderMasterSchema = z.object({
   deliveryFeeMinor: z.int().nonnegative(),
   serviceFeeMinor: z.int().nonnegative(),
   vatMinor: z.int().nonnegative(),
+  consumptionTaxMinor: z.int().nonnegative().default(0),
   discountMinor: z.int().nonnegative(),
   totalMinor: z.int().nonnegative(),
   currency: currencySchema,
@@ -1139,6 +1154,7 @@ export const customerOrderSchema = z
     deliveryFeeMinor: z.coerce.number().int().nonnegative().default(0),
     serviceFeeMinor: z.coerce.number().int().nonnegative().default(0),
     vatMinor: z.coerce.number().int().nonnegative().default(0),
+    consumptionTaxMinor: z.coerce.number().int().nonnegative().default(0),
     discountMinor: z.coerce.number().int().nonnegative().default(0),
     totalMinor: z.coerce.number().int().nonnegative(),
     currency: currencySchema.default("NGN"),
@@ -1633,6 +1649,7 @@ export type PaginatedMenuItems = z.infer<typeof paginatedMenuItemsSchema>;
 export const platformChargesSchema = z.object({
   platformCommissionBps: z.int().min(0).max(10_000),
   defaultVatBps: z.int().min(0).max(10_000),
+  consumptionTaxBps: z.int().min(0).max(10_000).default(500),
   deliveryFeeMinor: z.int().nonnegative(),
   serviceFeeMinor: z.int().nonnegative(),
   currency: currencySchema,

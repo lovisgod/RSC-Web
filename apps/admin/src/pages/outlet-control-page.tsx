@@ -150,6 +150,7 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
     const form = new FormData(event.currentTarget);
     const commissionPercent = parseNonNegativeNumber(String(form.get("commission") ?? ""));
     const vatPercent = parseNonNegativeNumber(String(form.get("vat") ?? ""));
+    const consumptionTaxPercent = parseNonNegativeNumber(String(form.get("consumptionTax") ?? ""));
     const serviceFeeNaira = parseNonNegativeNumber(String(form.get("serviceFee") ?? ""));
 
     if (
@@ -157,6 +158,8 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
       commissionPercent > 100 ||
       vatPercent === null ||
       vatPercent > 100 ||
+      consumptionTaxPercent === null ||
+      consumptionTaxPercent > 100 ||
       serviceFeeNaira === null
     ) {
       toastBus.emit("Enter valid charges. Percentage rates must be between 0 and 100.", "error");
@@ -166,6 +169,7 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
     updatePlatformCharges.mutate({
       platformCommissionBps: Math.round(commissionPercent * 100),
       defaultVatBps: Math.round(vatPercent * 100),
+      consumptionTaxBps: Math.round(consumptionTaxPercent * 100),
       serviceFeeMinor: Math.round(serviceFeeNaira * 100),
     });
   }
@@ -329,6 +333,7 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
                   key={[
                     platformCharges.data.platformCommissionBps,
                     platformCharges.data.defaultVatBps,
+                    platformCharges.data.consumptionTaxBps,
                     platformCharges.data.serviceFeeMinor,
                   ].join("-")}
                   className="charges-form"
@@ -360,6 +365,20 @@ export function OutletControlPage({ view = "outlets" }: OutletControlPageProps) 
                       max={100}
                       step="0.01"
                       defaultValue={basisPointsToPercent(platformCharges.data.defaultVatBps)}
+                      disabled={updatePlatformCharges.isPending}
+                      required
+                    />
+                  </label>
+                  <label className="field-label">
+                    Consumption tax (% of item subtotal)
+                    <input
+                      className="field-input"
+                      name="consumptionTax"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      defaultValue={basisPointsToPercent(platformCharges.data.consumptionTaxBps)}
                       disabled={updatePlatformCharges.isPending}
                       required
                     />

@@ -22,7 +22,10 @@ import { PiiCryptoService } from "../common/security/pii-crypto.service";
 import { REDIS_CLIENT } from "../redis/redis.constants";
 import type { ApplicationConfig } from "../config/configuration";
 import { DeliveryService } from "../delivery/delivery.service";
-import { calculateOutletDeliveryFee } from "../delivery/delivery-pricing";
+import {
+  calculateOutletDeliveryFee,
+  combineOutletDeliveryFees,
+} from "../delivery/delivery-pricing";
 import { ItemModifier } from "../catalog/item-modifier.entity";
 import { MenuItem } from "../catalog/menu-item.entity";
 import { Outlet } from "../outlets/outlet.entity";
@@ -65,6 +68,7 @@ interface PricedLine {
 export interface PlatformCharges {
   platformCommissionBps: number;
   defaultVatBps: number;
+  consumptionTaxBps: number;
   deliveryFeeMinor: number;
   serviceFeeMinor: number;
   currency: "NGN";
@@ -73,6 +77,7 @@ export interface PlatformCharges {
 interface PlatformChargesRow {
   platformCommissionBps: number;
   defaultVatBps: number;
+  consumptionTaxBps: number;
   deliveryFeeMinor: number;
   serviceFeeMinor: number;
   currency: "NGN";
@@ -89,6 +94,7 @@ export interface InitiatePaymentResponse {
     deliveryFeeMinor: number;
     serviceFeeMinor: number;
     vatMinor: number;
+    consumptionTaxMinor: number;
     discountMinor: number;
     platformCommissionMinor: number;
     totalMinor: number;
@@ -193,6 +199,7 @@ export class PaymentsService {
         SELECT
           platform_commission_bps AS "platformCommissionBps",
           default_vat_bps AS "defaultVatBps",
+          consumption_tax_bps AS "consumptionTaxBps",
           delivery_fee_minor AS "deliveryFeeMinor",
           service_fee_minor AS "serviceFeeMinor",
           currency
@@ -210,6 +217,7 @@ export class PaymentsService {
     const next = {
       platformCommissionBps: input.platformCommissionBps ?? current.platformCommissionBps,
       defaultVatBps: input.defaultVatBps ?? current.defaultVatBps,
+      consumptionTaxBps: input.consumptionTaxBps ?? current.consumptionTaxBps,
       deliveryFeeMinor: input.deliveryFeeMinor ?? current.deliveryFeeMinor,
       serviceFeeMinor: input.serviceFeeMinor ?? current.serviceFeeMinor,
       currency: "NGN" as const,
@@ -220,26 +228,35 @@ export class PaymentsService {
           id,
           platform_commission_bps,
           default_vat_bps,
+          consumption_tax_bps,
           delivery_fee_minor,
           service_fee_minor,
           currency,
           updated_at
         )
-        VALUES (1, $1, $2, $3, $4, 'NGN', now())
+        VALUES (1, $1, $2, $3, $4, $5, 'NGN', now())
         ON CONFLICT (id) DO UPDATE SET
           platform_commission_bps = EXCLUDED.platform_commission_bps,
           default_vat_bps = EXCLUDED.default_vat_bps,
+          consumption_tax_bps = EXCLUDED.consumption_tax_bps,
           delivery_fee_minor = EXCLUDED.delivery_fee_minor,
           service_fee_minor = EXCLUDED.service_fee_minor,
           updated_at = now()
         RETURNING
           platform_commission_bps AS "platformCommissionBps",
           default_vat_bps AS "defaultVatBps",
+          consumption_tax_bps AS "consumptionTaxBps",
           delivery_fee_minor AS "deliveryFeeMinor",
           service_fee_minor AS "serviceFeeMinor",
           currency
       `,
-      [next.platformCommissionBps, next.defaultVatBps, next.deliveryFeeMinor, next.serviceFeeMinor],
+      [
+        next.platformCommissionBps,
+        next.defaultVatBps,
+        next.consumptionTaxBps,
+        next.deliveryFeeMinor,
+        next.serviceFeeMinor,
+      ],
     );
 
     return row ?? next;
@@ -249,6 +266,7 @@ export class PaymentsService {
     return {
       platformCommissionBps: this.platformCommissionBps,
       defaultVatBps: this.vatBps,
+      consumptionTaxBps: 500,
       deliveryFeeMinor: this.deliveryFeeMinor,
       serviceFeeMinor: 0,
       currency: "NGN" as const,
@@ -371,24 +389,27 @@ export class PaymentsService {
           }
         }
 
-        deliveryFeeMinor = outletIds.reduce((sum, outletId) => {
-          const outlet = outletById.get(outletId);
-          const fee = calculateOutletDeliveryFee({
-            pricingModel: outlet?.deliveryPricingModel,
-            flatFeeMinor: outlet?.deliveryFeeMinor,
-            baseFeeMinor: outlet?.deliveryBaseFeeMinor,
-            pricePerKmMinor: outlet?.deliveryPricePerKmMinor,
-            locationFees: outlet?.deliveryLocationFees,
-            outletLatitude: outlet?.latitude,
-            outletLongitude: outlet?.longitude,
-            deliveryLatitude: input.deliveryLatitude,
-            deliveryLongitude: input.deliveryLongitude,
-            zoneId: deliveryZone?.id,
-            zoneName: deliveryZone?.name,
-            fallbackFeeMinor: platformCharges.deliveryFeeMinor,
-          });
-          return sum + fee;
-        }, 0);
+        deliveryFeeMinor = combineOutletDeliveryFees(
+          outletIds.map((outletId) => {
+            const outlet = outletById.get(outletId);
+            const fee = calculateOutletDeliveryFee({
+              pricingModel: outlet?.deliveryPricingModel,
+              flatFeeMinor: outlet?.deliveryFeeMinor,
+              baseFeeMinor: outlet?.deliveryBaseFeeMinor,
+              pricePerKmMinor: outlet?.deliveryPricePerKmMinor,
+              locationFees: outlet?.deliveryLocationFees,
+              outletLatitude: outlet?.latitude,
+              outletLongitude: outlet?.longitude,
+              deliveryLatitude: input.deliveryLatitude,
+              deliveryLongitude: input.deliveryLongitude,
+              zoneId: deliveryZone?.id,
+              zoneName: deliveryZone?.name,
+              fallbackFeeMinor: platformCharges.deliveryFeeMinor,
+            });
+            return { pricingModel: outlet?.deliveryPricingModel, feeMinor: fee };
+          }),
+          platformCharges.deliveryFeeMinor,
+        );
       }
       const serviceFeeMinor = platformCharges.serviceFeeMinor;
       const vatMinor = outletIds.reduce((sum, outletId) => {
@@ -400,6 +421,9 @@ export class PaymentsService {
 
         return sum + Math.round((outletSubtotalMinor * vatBps) / 10_000);
       }, 0);
+      const consumptionTaxMinor = Math.round(
+        (subtotalMinor * platformCharges.consumptionTaxBps) / 10_000,
+      );
 
       const splitRoutes: PaymentSplitRoute[] = outletIds.map((outletId) => {
         const grossMinor = grouped
@@ -431,6 +455,7 @@ export class PaymentsService {
         deliveryFeeMinor +
         serviceFeeMinor +
         vatMinor +
+        consumptionTaxMinor +
         platformCommissionMinor -
         discountMinor;
       const undiscountedTotalMinor = totalMinor + discountMinor;
@@ -453,6 +478,11 @@ export class PaymentsService {
       }
       if (input.vatMinor !== vatMinor) {
         throw new BadRequestException(`VAT mismatch: expected ${vatMinor}, got ${input.vatMinor}`);
+      }
+      if ((input.consumptionTaxMinor ?? 0) !== consumptionTaxMinor) {
+        throw new BadRequestException(
+          `Consumption tax mismatch: expected ${consumptionTaxMinor}, got ${input.consumptionTaxMinor ?? 0}`,
+        );
       }
       if (input.discountMinor !== undefined && input.discountMinor !== discountMinor) {
         throw new BadRequestException(
@@ -503,6 +533,7 @@ export class PaymentsService {
             deliveryFeeMinor,
             serviceFeeMinor,
             vatMinor,
+            consumptionTaxMinor,
             discountMinor,
             totalMinor,
             currency: "NGN",
@@ -595,6 +626,7 @@ export class PaymentsService {
           deliveryFeeMinor,
           serviceFeeMinor,
           vatMinor,
+          consumptionTaxMinor,
           discountMinor,
           platformCommissionMinor,
           totalMinor,
@@ -738,6 +770,7 @@ export class PaymentsService {
         deliveryFeeMinor: order.deliveryFeeMinor,
         serviceFeeMinor: order.serviceFeeMinor,
         vatMinor: order.vatMinor,
+        consumptionTaxMinor: order.consumptionTaxMinor,
         discountMinor: order.discountMinor,
         platformCommissionMinor,
         totalMinor: order.totalMinor,
@@ -994,7 +1027,8 @@ export class PaymentsService {
           order.subtotalMinor -
           order.deliveryFeeMinor -
           order.serviceFeeMinor -
-          order.vatMinor +
+          order.vatMinor -
+          (order.consumptionTaxMinor ?? 0) +
           (order.discountMinor ?? 0);
 
         await this.emailSender.sendOrderReceipt({
@@ -1012,6 +1046,7 @@ export class PaymentsService {
             subtotalMinor: order.subtotalMinor,
             deliveryFeeMinor: order.deliveryFeeMinor,
             vatMinor: order.vatMinor,
+            consumptionTaxMinor: order.consumptionTaxMinor ?? 0,
             ...(platformCommissionMinor > 0 ? { platformCommissionMinor } : {}),
             ...(order.serviceFeeMinor > 0 ? { serviceFeeMinor: order.serviceFeeMinor } : {}),
             ...(order.discountMinor > 0 ? { discountMinor: order.discountMinor } : {}),
@@ -1352,13 +1387,21 @@ export class PaymentsService {
 
     const subtotalMinor = target.subtotalMinor;
     const vatMinor = this.allocateBySubtotal(order.vatMinor, subtotalMinor, order.subtotalMinor);
+    const consumptionTaxMinor = this.allocateBySubtotal(
+      order.consumptionTaxMinor ?? 0,
+      subtotalMinor,
+      order.subtotalMinor,
+    );
     const discountMinor = this.allocateBySubtotal(
       order.discountMinor,
       subtotalMinor,
       order.subtotalMinor,
     );
 
-    return Math.max(0, subtotalMinor + target.commissionMinor + vatMinor - discountMinor);
+    return Math.max(
+      0,
+      subtotalMinor + target.commissionMinor + vatMinor + consumptionTaxMinor - discountMinor,
+    );
   }
 
   private async validateRefundRequest(

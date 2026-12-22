@@ -124,7 +124,11 @@ export function OrderDetailModal({ item, outletById, onClose }: Props) {
   );
   const platformChargeMinor = platformCommissionMinor + order.serviceFeeMinor;
   const knownNonItemChargesMinor =
-    platformChargeMinor + order.deliveryFeeMinor + order.vatMinor - order.discountMinor;
+    platformChargeMinor +
+    order.deliveryFeeMinor +
+    order.vatMinor +
+    order.consumptionTaxMinor -
+    order.discountMinor;
   const otherChargesAndDeliveryMinor = Math.max(0, knownNonItemChargesMinor);
 
   function handleRefund() {
@@ -335,8 +339,8 @@ export function OrderDetailModal({ item, outletById, onClose }: Props) {
           <div className="order-modal__ledger-summary-row">
             <span>
               {order.deliveryMode === "DELIVERY"
-                ? "Platform, VAT & Delivery fee:"
-                : "Platform charges & VAT :"}
+                ? "Platform, taxes & delivery fee:"
+                : "Platform charges & taxes:"}
             </span>
             <strong>{fmt(otherChargesAndDeliveryMinor)}</strong>
           </div>

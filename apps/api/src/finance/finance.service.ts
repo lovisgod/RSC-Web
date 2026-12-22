@@ -44,6 +44,7 @@ export class FinanceService {
             mo.vat_minor AS mo_vat_minor,
             mo.delivery_fee_minor AS mo_delivery_fee_minor,
             mo.service_fee_minor AS mo_service_fee_minor,
+            mo.consumption_tax_minor AS mo_consumption_tax_minor,
             mo.discount_minor AS mo_discount_minor,
             payment.id AS payment_id,
             payment.amount_minor AS payment_amount_minor,
@@ -63,6 +64,10 @@ export class FinanceService {
               WHEN mo_subtotal_minor <= 0 THEN 0
               ELSE FLOOR(mo_vat_minor::numeric * subtotal_minor::numeric / mo_subtotal_minor::numeric)::int
             END AS base_vat_minor,
+            CASE
+              WHEN mo_subtotal_minor <= 0 THEN 0
+              ELSE FLOOR(mo_consumption_tax_minor::numeric * subtotal_minor::numeric / mo_subtotal_minor::numeric)::int
+            END AS base_consumption_tax_minor,
             CASE
               WHEN allocation_count <= 0 THEN 0
               ELSE FLOOR(mo_delivery_fee_minor::numeric / allocation_count::numeric)::int
@@ -86,6 +91,11 @@ export class FinanceService {
                   WHEN allocation_rank = allocation_count THEN
                     mo_vat_minor - SUM(base_vat_minor) OVER (PARTITION BY master_order_id) + base_vat_minor
                   ELSE base_vat_minor
+                END
+              + CASE
+                  WHEN allocation_rank = allocation_count THEN
+                    mo_consumption_tax_minor - SUM(base_consumption_tax_minor) OVER (PARTITION BY master_order_id) + base_consumption_tax_minor
+                  ELSE base_consumption_tax_minor
                 END
               + CASE
                   WHEN allocation_rank = allocation_count THEN
@@ -246,6 +256,7 @@ export class FinanceService {
             mo.service_fee_minor AS mo_service_fee_minor,
             mo.discount_minor AS mo_discount_minor,
             payment.amount_minor AS payment_amount_minor,
+            mo.consumption_tax_minor AS mo_consumption_tax_minor,
             payment.reference AS payment_reference,
             payment.gateway AS payment_gateway,
             payment.succeeded_at AS payment_succeeded_at,
@@ -265,6 +276,10 @@ export class FinanceService {
               WHEN mo_subtotal_minor <= 0 THEN 0
               ELSE FLOOR(mo_vat_minor::numeric * subtotal_minor::numeric / mo_subtotal_minor::numeric)::int
             END AS base_vat_minor,
+            CASE
+              WHEN mo_subtotal_minor <= 0 THEN 0
+              ELSE FLOOR(mo_consumption_tax_minor::numeric * subtotal_minor::numeric / mo_subtotal_minor::numeric)::int
+            END AS base_consumption_tax_minor,
             CASE
               WHEN allocation_count <= 0 THEN 0
               ELSE FLOOR(mo_delivery_fee_minor::numeric / allocation_count::numeric)::int
@@ -288,6 +303,11 @@ export class FinanceService {
                   WHEN allocation_rank = allocation_count THEN
                     mo_vat_minor - SUM(base_vat_minor) OVER (PARTITION BY master_order_id) + base_vat_minor
                   ELSE base_vat_minor
+                END
+              + CASE
+                  WHEN allocation_rank = allocation_count THEN
+                    mo_consumption_tax_minor - SUM(base_consumption_tax_minor) OVER (PARTITION BY master_order_id) + base_consumption_tax_minor
+                  ELSE base_consumption_tax_minor
                 END
               + CASE
                   WHEN allocation_rank = allocation_count THEN

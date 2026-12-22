@@ -85,6 +85,11 @@ export function CheckoutSidebar({
             value={totals.deliveryFeeMinor === 0 ? "Free" : formatNaira(totals.deliveryFeeMinor)}
           />
           <FeeLine label={`VAT (${vatPct}%)`} value={formatNaira(totals.vatMinor)} muted />
+          <FeeLine
+            label="Consumption tax"
+            value={formatNaira(totals.consumptionTaxMinor ?? 0)}
+            muted
+          />
           {totals.platformCommissionMinor > 0 && (
             <FeeLine
               label={`Platform commission (${commPct}%)`}
@@ -177,6 +182,7 @@ export function CheckoutSidebar({
               muted={!includeDelivery}
             />
             <FeeLine label={`VAT (${vatPct}%)`} value={formatNaira(fees.vat)} muted />
+            <FeeLine label="Consumption tax" value={formatNaira(fees.consumptionTax)} muted />
             <FeeLine
               label={`Platform commission (${commPct}%)`}
               value={formatNaira(fees.commission)}

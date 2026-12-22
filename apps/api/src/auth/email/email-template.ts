@@ -144,6 +144,12 @@ export function renderOrderReceiptTemplate(input: SendOrderReceiptEmailInput): s
     `);
   }
 
+  if (input.totals.consumptionTaxMinor && input.totals.consumptionTaxMinor > 0) {
+    feeRows.push(
+      `<tr><td style="padding: 5px 0; color: #6b7280; font-size: 13px;">Consumption tax</td><td align="right" style="padding: 5px 0; font-size: 13px; color: #6b7280;">${formatNaira(input.totals.consumptionTaxMinor)}</td></tr>`,
+    );
+  }
+
   if (input.totals.platformCommissionMinor && input.totals.platformCommissionMinor > 0) {
     feeRows.push(`
       <tr>
