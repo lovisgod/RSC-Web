@@ -500,18 +500,22 @@ function ReadyRiderAssignment({ order }: { order: PosSubOrder }) {
     data: riders = [],
     isLoading,
     isError,
+    refetch,
   } = useQuery({
     queryKey: ["outlet", outletId, "riders"],
     queryFn: listOutletRiders,
     enabled: open && Boolean(outletId),
   });
+  const availableRiders = riders.filter((rider) => rider.riderStatus === "AVAILABLE");
+  const noRiders = !isLoading && !isError && riders.length === 0;
+  const noAvailableRiders = !isLoading && !isError && availableRiders.length === 0;
 
   if (order.deliveryMode !== "DELIVERY" || order.riderId || order.masterOrderStatus !== "READY") {
     return null;
   }
 
   async function assign() {
-    if (!selected || pending) return;
+    if (!availableRiders.some((rider) => rider.id === selected) || pending) return;
     setPending(true);
     try {
       await assignOutletRider(order.masterOrderId, selected);
@@ -547,31 +551,55 @@ function ReadyRiderAssignment({ order }: { order: PosSubOrder }) {
             id={`rider-${order.id}`}
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
-            disabled={isLoading || pending}
+            disabled={isLoading || isError || noAvailableRiders || pending}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
-            <option value="">Select rider</option>
-            {riders
-              .filter((rider) => rider.riderStatus === "AVAILABLE")
-              .map((rider) => (
-                <option key={rider.id} value={rider.id}>
-                  {rider.name}
-                </option>
-              ))}
+            <option value="">
+              {isLoading
+                ? "Loading riders..."
+                : isError
+                  ? "Unable to load riders"
+                  : noAvailableRiders
+                    ? "No available riders"
+                    : "Select rider"}
+            </option>
+            {availableRiders.map((rider) => (
+              <option key={rider.id} value={rider.id}>
+                {rider.name}
+              </option>
+            ))}
           </select>
           {isError && (
             <p role="alert" className="text-xs text-red-600">
-              Could not load riders.
+              Could not load riders. Try again.
             </p>
           )}
-          <p className="text-[11px] leading-4 text-slate-500">
-            Rider app and tracker must both be online.
-          </p>
+          {noAvailableRiders && (
+            <p role="status" className="text-xs leading-5 text-slate-600">
+              {noRiders
+                ? "No riders found for this outlet. Add a rider or check back later."
+                : "No riders are available for assignment right now."}
+            </p>
+          )}
+          {(isError || noAvailableRiders) && (
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Refresh riders
+            </button>
+          )}
+          {!noAvailableRiders && !isError && (
+            <p className="text-[11px] leading-4 text-slate-500">
+              Rider app and tracker must both be online.
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => void assign()}
-              disabled={!selected || pending}
+              disabled={!availableRiders.some((rider) => rider.id === selected) || pending}
               className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
             >
               {pending ? "Assigning..." : "Assign rider"}

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { assignOutletRider, type PosSubOrder } from "../lib/api";
+import { assignOutletRider, listOutletRiders, type PosSubOrder } from "../lib/api";
 import { KanbanCard } from "./kanban-card";
 
 vi.mock("../hooks/use-auth", () => ({
@@ -36,7 +36,9 @@ function readyOrder(overrides: Partial<PosSubOrder> = {}): PosSubOrder {
 
 function showCard(order: PosSubOrder) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <DndContext>
         <KanbanCard order={order} onAdvance={vi.fn()} isAdvancing={false} />
       </DndContext>
@@ -45,7 +47,12 @@ function showCard(order: PosSubOrder) {
 }
 
 describe("ready order rider assignment", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listOutletRiders).mockResolvedValue([
+      { id: "rider-1", name: "Rider One", riderStatus: "AVAILABLE" },
+    ] as Awaited<ReturnType<typeof listOutletRiders>>);
+  });
   afterEach(cleanup);
 
   it("opens assignment within the selected order card", async () => {
@@ -63,5 +70,36 @@ describe("ready order rider assignment", () => {
     showCard(readyOrder({ riderId: "rider-1", riderName: "Rider One" }));
     expect(screen.getByText("Assigned rider: Rider One")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Assign rider" })).toBeNull();
+  });
+
+  it("explains when this outlet has no riders", async () => {
+    vi.mocked(listOutletRiders).mockResolvedValue([]);
+    showCard(readyOrder());
+    fireEvent.click(screen.getByRole("button", { name: "Assign rider" }));
+
+    expect(
+      await screen.findByText("No riders found for this outlet. Add a rider or check back later."),
+    ).toBeTruthy();
+    expect(screen.getByRole("option", { name: "No available riders" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Rider for order MASTER-1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Assign rider" })).toBeDisabled();
+    vi.mocked(listOutletRiders).mockResolvedValueOnce([
+      { id: "rider-1", name: "Rider One", riderStatus: "AVAILABLE" },
+    ] as Awaited<ReturnType<typeof listOutletRiders>>);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh riders" }));
+    expect(await screen.findByRole("option", { name: "Rider One" })).toBeTruthy();
+  });
+
+  it("explains when listed riders are unavailable", async () => {
+    vi.mocked(listOutletRiders).mockResolvedValue([
+      { id: "rider-1", name: "Rider One", riderStatus: "UNAVAILABLE" },
+    ] as Awaited<ReturnType<typeof listOutletRiders>>);
+    showCard(readyOrder());
+    fireEvent.click(screen.getByRole("button", { name: "Assign rider" }));
+
+    expect(
+      await screen.findByText("No riders are available for assignment right now."),
+    ).toBeTruthy();
+    expect(screen.getByRole("option", { name: "No available riders" })).toBeTruthy();
   });
 });
