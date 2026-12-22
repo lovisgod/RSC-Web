@@ -30,6 +30,13 @@ export class UpdatePlatformChargesDto {
   @IsBoolean()
   consumptionTaxEnabled?: boolean;
 
+  @ApiPropertyOptional({
+    description: "Charge one platform flat delivery fee when all outlets use FLAT pricing",
+  })
+  @IsOptional()
+  @IsBoolean()
+  singleFlatDeliveryEnabled?: boolean;
+
   @ApiPropertyOptional({ example: 150000, description: "Minor currency unit, e.g. kobo" })
   @IsOptional()
   @IsInt()

@@ -73,6 +73,7 @@ export interface CalculateCartFeesParams {
     defaultVatBps: number;
     consumptionTaxBps: number;
     consumptionTaxEnabled: boolean;
+    singleFlatDeliveryEnabled: boolean;
     deliveryFeeMinor: number;
     serviceFeeMinor: number;
   };
@@ -140,6 +141,7 @@ export function calculateCartFees({
             return { pricingModel: outlet?.deliveryPricingModel, feeMinor: fee };
           }),
           charges.deliveryFeeMinor,
+          charges.singleFlatDeliveryEnabled,
         );
 
   const service = charges.serviceFeeMinor;

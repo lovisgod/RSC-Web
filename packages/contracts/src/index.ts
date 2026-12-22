@@ -870,9 +870,13 @@ export function calculateOutletDeliveryFee(params: CalculateOutletDeliveryFeePar
 export function combineOutletDeliveryFees(
   fees: Array<{ pricingModel?: DeliveryPricingModel | null | undefined; feeMinor: number }>,
   platformFlatFeeMinor: number,
+  singleFlatDeliveryEnabled: boolean,
 ): number {
   if (fees.length === 0) return 0;
-  if (fees.every(({ pricingModel }) => (pricingModel ?? "FLAT") === "FLAT")) {
+  if (
+    singleFlatDeliveryEnabled &&
+    fees.every(({ pricingModel }) => (pricingModel ?? "FLAT") === "FLAT")
+  ) {
     return platformFlatFeeMinor;
   }
   return fees.reduce((sum, { feeMinor }) => sum + feeMinor, 0);
@@ -1651,6 +1655,7 @@ export const platformChargesSchema = z.object({
   defaultVatBps: z.int().min(0).max(10_000),
   consumptionTaxBps: z.int().min(0).max(10_000).default(500),
   consumptionTaxEnabled: z.boolean().default(false),
+  singleFlatDeliveryEnabled: z.boolean().default(false),
   deliveryFeeMinor: z.int().nonnegative(),
   serviceFeeMinor: z.int().nonnegative(),
   currency: currencySchema,
@@ -1662,6 +1667,7 @@ export const updatePlatformChargesInputSchema = platformChargesSchema
   .extend({
     consumptionTaxBps: z.int().min(0).max(10_000).optional(),
     consumptionTaxEnabled: z.boolean().optional(),
+    singleFlatDeliveryEnabled: z.boolean().optional(),
   })
   .strict();
 
