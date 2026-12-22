@@ -473,10 +473,6 @@ export class OrdersService {
 
   private async hasFreshTrackerLocation(riderId: string): Promise<boolean> {
     const tracking = this.config.get("riderTracking", { infer: true });
-    if (tracking.provider === "app") {
-      return true;
-    }
-
     const rows = await this.dataSource.query<Array<{ recordedAt: Date }>>(
       `
         SELECT recorded_at AS "recordedAt"
@@ -1291,21 +1287,41 @@ export class OrdersService {
   }
 
   private async assignSelectedRider(
-    actor: Pick<AuthenticatedUser, "id">,
+    actor: Pick<AuthenticatedUser, "id" | "role">,
     order: MasterOrder,
     rider: FairAvailableRiderRow,
     note: string,
   ): Promise<{ riderId: string; dispatch: RiderDispatch }> {
     const claimed = await this.dataSource.transaction(async (manager) => {
       await manager.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [rider.id]);
+      const tracking = this.config.get("riderTracking", { infer: true });
       const rows: Array<{ id: string }> = await manager.query(
         `
         WITH claimed AS (UPDATE master_orders SET rider_id = $1, updated_at = NOW()
         WHERE id = $2 AND rider_id IS NULL AND deleted_at IS NULL
           AND status NOT IN ('DELIVERED','CANCELLED')
+          AND EXISTS (SELECT 1 FROM users u WHERE u.id = $1 AND u.role = 'RIDER'
+            AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
+            AND u.rider_status = 'AVAILABLE' AND u.rider_app_seen_at >= $3
+            AND EXISTS (SELECT 1 FROM rider_locations rl WHERE rl.rider_id = u.id
+              AND rl.source = 'nav_naija' AND rl.recorded_at >= $4)
+            AND ($5::text = 'SUPER_ADMIN' OR EXISTS (
+              SELECT 1 FROM sub_orders so WHERE so.master_order_id = master_orders.id
+                AND so.outlet_id = u.outlet_id AND so.deleted_at IS NULL
+                AND ($5::text = 'RIDER' OR EXISTS (
+                  SELECT 1 FROM users admin WHERE admin.id = $6
+                    AND admin.role = 'ADMIN' AND admin.outlet_id = u.outlet_id
+                    AND admin.status = 'ACTIVE' AND admin.deleted_at IS NULL)))))
           AND NOT EXISTS (SELECT 1 FROM master_orders WHERE rider_id = $1 AND deleted_at IS NULL AND status NOT IN ('DELIVERED','CANCELLED'))
         RETURNING id) SELECT id FROM claimed`,
-        [rider.id, order.id],
+        [
+          rider.id,
+          order.id,
+          new Date(Date.now() - 90_000),
+          new Date(Date.now() - tracking.offlineAfterMs),
+          actor.role,
+          actor.id,
+        ],
       );
       return rows.length > 0;
     });
@@ -1550,27 +1566,23 @@ export class OrdersService {
 
     const tracking = this.config.get("riderTracking", { infer: true });
     if (selectedRiderId) {
-      if (user.role !== UserRole.SUPER_ADMIN)
-        throw new ForbiddenException("Only super admins can select a rider");
       params.push(selectedRiderId);
       excludedRiderFilter += ` AND u.id = $${params.length}`;
     }
     params.push(order.id);
     const rejectionFilter = `AND NOT EXISTS (SELECT 1 FROM order_rider_rejections r WHERE r.rider_id = u.id AND r.order_id = $${params.length})`;
-    const trackingProviderParam = params.length + 1;
-    const trackingCutoffParam = params.length + 2;
+    const trackingCutoffParam = params.length + 1;
+    const appCutoffParam = params.length + 2;
     const trackingEligibility = `
-          AND (
-            $${trackingProviderParam}::text = 'app'
-            OR EXISTS (
+          AND u.rider_app_seen_at >= $${appCutoffParam}
+          AND EXISTS (
               SELECT 1
               FROM rider_locations tracker_locations
               WHERE tracker_locations.rider_id = u.id
                 AND tracker_locations.source = 'nav_naija'
                 AND tracker_locations.recorded_at >= $${trackingCutoffParam}
-            )
-          )`;
-    params.push(tracking.provider, new Date(Date.now() - tracking.offlineAfterMs));
+            )`;
+    params.push(new Date(Date.now() - tracking.offlineAfterMs), new Date(Date.now() - 90_000));
 
     const rows = await this.dataSource.query<FairAvailableRiderRow[]>(
       `

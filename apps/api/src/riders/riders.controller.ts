@@ -37,6 +37,16 @@ export class RidersController {
     private readonly orders: OrdersService,
   ) {}
 
+  @Post("me/heartbeat")
+  @RateLimit({ limit: 6, windowSeconds: 60 })
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.RIDER)
+  @ApiMessage("Rider app presence recorded")
+  @ApiOperation({ summary: "Report rider app presence" })
+  heartbeat(@Req() request: AuthenticatedRequest) {
+    return this.riders.heartbeat(request.user!);
+  }
+
   @Post("locations")
   @RateLimit({ limit: 12, windowSeconds: 60 })
   @ApiMessage("Rider location recorded")

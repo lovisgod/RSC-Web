@@ -141,7 +141,13 @@ function createService(input: {
   const dataSource = {
     transaction: vi.fn((fn: (manager: typeof claim) => Promise<boolean>) => fn(claim)),
     query: vi.fn((sql: string) =>
-      Promise.resolve(sql.includes("FROM users u") ? (input.availableRiders ?? []) : []),
+      Promise.resolve(
+        sql.includes("FROM users u")
+          ? (input.availableRiders ?? [])
+          : sql.includes('recorded_at AS "recordedAt"')
+            ? [{ recordedAt: new Date() }]
+            : [],
+      ),
     ),
   };
   const piiCrypto = {
@@ -1009,6 +1015,7 @@ describe(OrdersService.name, () => {
       outlets: [Object.assign(new Outlet(), { id: outletId, name: "Outlet One" })],
       subOrders: [outletSubOrder],
     });
+    dataSource.query.mockResolvedValueOnce([{ recordedAt: new Date() }]);
     dataSource.query.mockResolvedValueOnce([
       { orderId: order.id, id: riderId, assignmentCount: 0 },
     ] as never);

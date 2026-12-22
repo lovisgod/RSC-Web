@@ -66,6 +66,21 @@ describe(RidersService.name, () => {
     );
   });
 
+  it("records authenticated rider app presence without using tracker data", async () => {
+    const seenAt = new Date("2026-07-16T12:00:00.000Z");
+    dataSource.query.mockResolvedValue([{ seenAt }]);
+    await expect(service.heartbeat(riderUser)).resolves.toEqual({
+      onlineUntil: new Date("2026-07-16T12:01:30.000Z"),
+    });
+    expect(dataSource.query).toHaveBeenCalledWith(
+      expect.stringContaining("rider_app_seen_at = NOW()"),
+      [riderUser.id],
+    );
+    await expect(service.heartbeat({ ...riderUser, role: UserRole.CUSTOMER })).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
   it("attaches the active out-for-delivery order when the rider location omits masterOrderId", async () => {
     const masterOrderId = "4c14d989-9057-4380-a2ad-63a8a4ec7abf";
     const recordedAt = new Date("2026-07-16T12:03:00.000Z");

@@ -55,6 +55,19 @@ export class RidersService {
     private readonly orders: OrdersService,
   ) {}
 
+  async heartbeat(user: AuthenticatedUser): Promise<{ onlineUntil: Date }> {
+    if (user.role !== UserRole.RIDER) {
+      throw new ForbiddenException("Only riders can report app presence");
+    }
+    const rows = await this.dataSource.query<Array<{ seenAt: Date }>>(
+      `UPDATE users SET rider_app_seen_at = NOW() WHERE id = $1 AND role = 'RIDER'
+        AND status = 'ACTIVE' AND deleted_at IS NULL RETURNING rider_app_seen_at AS "seenAt"`,
+      [user.id],
+    );
+    if (!rows[0]) throw new UnauthorizedException("Rider account is no longer active");
+    return { onlineUntil: new Date(new Date(rows[0].seenAt).getTime() + 90_000) };
+  }
+
   async recordLocation(
     user: AuthenticatedUser,
     input: RecordRiderLocationDto,
