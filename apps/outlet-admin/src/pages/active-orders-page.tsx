@@ -9,7 +9,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import type { MasterOrderStatus, SubOrderStatus } from "@rsc/contracts";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { KanbanColumn } from "../components/kanban-column";
@@ -19,6 +19,8 @@ import { useOrdersQueue } from "../hooks/use-orders-queue";
 import { useUpdateOrderStatus } from "../hooks/use-update-order-status";
 import {
   isActiveQueueOrder,
+  assignOutletRider,
+  listOutletRiders,
   riderCollect,
   verifyTakeoutHandoff,
   type PosSubOrder,
@@ -54,6 +56,95 @@ const DELIVERY_MODE_LABEL: Record<string, string> = {
   DELIVERY: "Delivery",
   TAKEOUT: "Takeout",
 };
+
+function RiderAssignment({ outletId, orders }: { outletId: string; orders: PosSubOrder[] }) {
+  const queryClient = useQueryClient();
+  const {
+    data: riders = [],
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["outlet", outletId, "riders"],
+    queryFn: listOutletRiders,
+    enabled: Boolean(outletId),
+  });
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState<string | null>(null);
+  const unassigned = [
+    ...new Map(
+      orders
+        .filter(
+          (order) =>
+            order.deliveryMode === "DELIVERY" &&
+            !order.riderId &&
+            order.masterOrderStatus === "READY",
+        )
+        .map((order) => [order.masterOrderId, order]),
+    ).values(),
+  ];
+  if (unassigned.length === 0) return null;
+
+  async function assign(orderId: string) {
+    const riderId = selected[orderId];
+    if (!riderId || pending) return;
+    setPending(orderId);
+    try {
+      await assignOutletRider(orderId, riderId);
+      toastBus.emit("Rider assigned", "success");
+      await queryClient.invalidateQueries({ queryKey: outletAdminKeys.orders(outletId) });
+    } catch (error) {
+      toastBus.emit(error instanceof Error ? error.message : "Could not assign rider", "error");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <section className="mx-6 mb-3 rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
+      <h2 className="text-sm font-bold">Assign a rider</h2>
+      <p className="mb-3 text-xs text-slate-500">
+        The rider must be available in the app and their tracker must be online.
+      </p>
+      {isError && <p role="alert">Could not load riders.</p>}
+      {unassigned.map((order) => (
+        <div key={order.masterOrderId} className="mb-2 flex flex-wrap items-center gap-2">
+          <span className="font-mono text-xs">
+            #{order.masterOrderId.slice(0, 8).toUpperCase()}
+          </span>
+          <label className="sr-only" htmlFor={`rider-${order.masterOrderId}`}>
+            Rider for order {order.masterOrderId}
+          </label>
+          <select
+            id={`rider-${order.masterOrderId}`}
+            value={selected[order.masterOrderId] ?? ""}
+            onChange={(event) =>
+              setSelected((current) => ({ ...current, [order.masterOrderId]: event.target.value }))
+            }
+            className="rounded border border-slate-300 p-2 text-sm"
+            disabled={isLoading || pending !== null}
+          >
+            <option value="">Select rider</option>
+            {riders
+              .filter((rider) => rider.riderStatus === "AVAILABLE")
+              .map((rider) => (
+                <option key={rider.id} value={rider.id}>
+                  {rider.name}
+                </option>
+              ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => void assign(order.masterOrderId)}
+            disabled={!selected[order.masterOrderId] || pending !== null}
+            className="rounded bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50"
+          >
+            {pending === order.masterOrderId ? "Assigning..." : "Assign rider"}
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
 
 function HandoffVerifier({
   outletId,
@@ -290,6 +381,7 @@ export function ActiveOrdersPage() {
     <div className="flex min-h-full flex-col">
       <OutletPageHeader />
       <HandoffVerifier outletId={outletId} readyOrders={ready} />
+      <RiderAssignment outletId={outletId} orders={ready} />
 
       <p id="board-hint" className="mx-6 mb-3 shrink-0 text-xs text-slate-400">
         Drag a card to its next stage, or use the action button.

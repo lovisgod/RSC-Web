@@ -35,6 +35,7 @@ function createService(input: {
   adminOutletId?: string | null;
   orders?: MasterOrder[];
   availableRiders?: Array<{ id: string; assignmentCount: number }>;
+  claimEligible?: boolean;
   riders?: Customer[];
   outlets?: Outlet[];
   total?: number;
@@ -137,7 +138,13 @@ function createService(input: {
   const realtime = {
     emitOrderStatusUpdate: vi.fn(),
   };
-  const claim = { query: vi.fn().mockResolvedValue([{ id: "claimed" }]) };
+  const claim = {
+    query: vi.fn((sql: string) =>
+      Promise.resolve(
+        sql.includes("WITH claimed AS") && input.claimEligible === false ? [] : [{ id: "claimed" }],
+      ),
+    ),
+  };
   const dataSource = {
     transaction: vi.fn((fn: (manager: typeof claim) => Promise<boolean>) => fn(claim)),
     query: vi.fn((sql: string) =>
@@ -194,6 +201,7 @@ function createService(input: {
     notifications,
     realtime,
     dataSource,
+    claim,
   };
 }
 
@@ -887,6 +895,46 @@ describe(OrdersService.name, () => {
       expect.arrayContaining([expect.arrayContaining(["DELIVERED", "CANCELLED"]), outletId]),
     );
   });
+
+  it.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+    [false, false, false],
+  ])(
+    "requires app presence %s and tracker presence %s at claim time",
+    async (appOnline, trackerOnline, expected) => {
+      const riderId = "07c89f55-9343-4e69-bd41-bc18dcaf1478";
+      const order = Object.assign(new MasterOrder(), {
+        id: "ee4a20eb-214c-458b-bfab-d7633d2d44d2",
+        customerId: "2abf9577-027c-4936-83a8-e004fd56a46e",
+        riderId: null,
+        status: MasterOrderStatus.READY,
+        deliveryMode: "DELIVERY",
+      });
+      const subOrder = Object.assign(new SubOrder(), { masterOrderId: order.id, outletId });
+      const { service, claim, notifications } = createService({
+        orders: [order],
+        subOrders: [subOrder],
+        adminOutletId: outletId,
+        availableRiders: [{ id: riderId, assignmentCount: 0 }],
+        claimEligible: appOnline && trackerOnline,
+      });
+      if (expected) {
+        await expect(service.assignRider(adminUser, order.id, { riderId })).resolves.toBeDefined();
+        expect(order.riderId).toBe(riderId);
+      } else {
+        await expect(service.assignRider(adminUser, order.id, { riderId })).rejects.toThrow(
+          "no longer available",
+        );
+        expect(order.riderId).toBeNull();
+        expect(notifications.createAndPush).not.toHaveBeenCalled();
+      }
+      const sql = claim.query.mock.calls.find(([query]) => query.includes("WITH claimed AS"))?.[0];
+      expect(sql).toContain("u.rider_app_seen_at >= $3");
+      expect(sql).toContain("rl.source = 'nav_naija' AND rl.recorded_at >= $4");
+    },
+  );
 
   it("auto-assigns an available rider when an order becomes ready", async () => {
     const order = Object.assign(new MasterOrder(), {

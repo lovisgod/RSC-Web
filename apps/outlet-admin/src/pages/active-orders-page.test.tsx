@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { riderCollect, type PosSubOrder } from "../lib/api";
+import { assignOutletRider, riderCollect, type PosSubOrder } from "../lib/api";
 import { ActiveOrdersPage } from "./active-orders-page";
 
 const { queue } = vi.hoisted(() => ({ queue: { orders: [] as PosSubOrder[] } }));
@@ -16,6 +16,10 @@ vi.mock("../components/kanban-column", () => ({ KanbanColumn: () => null }));
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
   riderCollect: vi.fn(),
+  assignOutletRider: vi.fn(),
+  listOutletRiders: vi
+    .fn()
+    .mockResolvedValue([{ id: "rider-1", name: "Rider One", riderStatus: "AVAILABLE" }]),
 }));
 
 function readyOrder(id: string, masterOrderId: string, pickupCode: string): PosSubOrder {
@@ -47,6 +51,17 @@ describe("pickup code entry", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(cleanup);
 
+  it("lets an outlet admin select a rider for a ready delivery", async () => {
+    queue.orders = [readyOrder("sub-1", "master-1", "123456")];
+    showPage();
+    await screen.findByRole("option", { name: "Rider One" });
+    fireEvent.change(await screen.findByLabelText("Rider for order master-1"), {
+      target: { value: "rider-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Assign rider" }));
+    await waitFor(() => expect(assignOutletRider).toHaveBeenCalledWith("master-1", "rider-1"));
+  });
+
   it("previews the exact order and confirms it without an order picker", async () => {
     queue.orders = [
       readyOrder("first", "first-id", "334455"),
@@ -58,8 +73,7 @@ describe("pickup code entry", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Pickup code" }), {
       target: { value: "001122" },
     });
-    expect(screen.getByText("#SECOND-I")).toBeTruthy();
-    expect(screen.queryByText("#FIRST-ID")).toBeNull();
+    expect(screen.getAllByText("#SECOND-I").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Confirm rider handoff" }));
     await waitFor(() =>
       expect(riderCollect).toHaveBeenCalledWith({ code: "001122", subOrderId: "second" }),

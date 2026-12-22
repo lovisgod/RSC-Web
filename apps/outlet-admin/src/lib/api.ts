@@ -13,6 +13,8 @@ import {
   type LogoutResult,
   type MasterOrderStatus,
   type MenuItem,
+  type RiderAdmin,
+  riderAdminSchema,
   type OutletSummary,
   type SubOrderStatus,
   type UploadedImage,
@@ -22,6 +24,7 @@ import {
 } from "@rsc/contracts";
 
 import { authStore } from "../stores/auth-store";
+import { z } from "zod";
 
 // ─── Axios instance ───────────────────────────────────────────────────────────
 
@@ -343,6 +346,7 @@ export interface PosSubOrderItem {
 export interface PosSubOrder {
   id: string;
   masterOrderId: string;
+  riderId?: string | null;
   masterOrderStatus: MasterOrderStatus;
   status: SubOrderStatus;
   pickupCode?: string;
@@ -364,6 +368,7 @@ function toSubOrders(data: AdminOrdersResult, outletId: string): PosSubOrder[] {
       .map((sub) => ({
         id: sub.id,
         masterOrderId: order.id,
+        riderId: order.riderId,
         masterOrderStatus: order.status,
         status: sub.status as SubOrderStatus,
         ...(sub.pickupCode ? { pickupCode: sub.pickupCode } : {}),
@@ -402,6 +407,12 @@ function toSubOrders(data: AdminOrdersResult, outletId: string): PosSubOrder[] {
       })),
   );
 }
+
+export const listOutletRiders = (): Promise<RiderAdmin[]> =>
+  get<unknown>("/api/v1/users/riders").then((data) => z.array(riderAdminSchema).parse(data));
+
+export const assignOutletRider = (orderId: string, riderId: string): Promise<unknown> =>
+  patchReq(`/api/v1/orders/${orderId}/rider`, { riderId });
 
 const ACTIVE_QUEUE_SUB_ORDER_STATUSES = new Set<SubOrderStatus>([
   "PENDING",
