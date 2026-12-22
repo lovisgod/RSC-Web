@@ -88,9 +88,7 @@ describe("LoginPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(
-          "Access denied. Only kitchen administrators and platform admins can log in here.",
-        ),
+        screen.getByText("Access denied. Only outlet staff and platform admins can log in here."),
       ).toBeInTheDocument();
     });
     expect(authStore.getUser()).toBeNull();

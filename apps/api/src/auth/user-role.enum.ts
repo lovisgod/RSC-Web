@@ -3,6 +3,7 @@ export enum UserRole {
   SUPER_ADMIN = "SUPER_ADMIN",
   CUSTOMER = "CUSTOMER",
   ADMIN = "ADMIN",
+  KITCHEN = "KITCHEN",
   RIDER = "RIDER",
 }
 

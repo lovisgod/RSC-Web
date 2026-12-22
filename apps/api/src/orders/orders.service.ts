@@ -185,14 +185,21 @@ export class OrdersService {
     user: AuthenticatedUser,
     query: ListAdminOrdersQueryDto,
   ): Promise<AdminOrderListResult> {
-    if (!isOperationalAdminRole(user.role)) {
+    if (!isOperationalAdminRole(user.role) && user.role !== UserRole.KITCHEN) {
       throw new ForbiddenException("Order listing requires admin access");
     }
 
+    const kitchen = user.role === UserRole.KITCHEN;
     const scopedOutletId =
-      user.role === UserRole.ADMIN ? await this.requireAdminOutletId(user) : query.outletId;
+      user.role === UserRole.ADMIN || kitchen
+        ? await this.requireAdminOutletId(user)
+        : query.outletId;
 
-    if (user.role === UserRole.ADMIN && query.outletId && query.outletId !== scopedOutletId) {
+    if (
+      (user.role === UserRole.ADMIN || kitchen) &&
+      query.outletId &&
+      query.outletId !== scopedOutletId
+    ) {
       throw new ForbiddenException("Cannot view another outlet's orders");
     }
 
@@ -235,7 +242,7 @@ export class OrdersService {
       orderQuery.andWhere("masterOrder.createdAt <= :dateTo", { dateTo: new Date(query.dateTo) });
     }
 
-    if (scopedOutletId || query.subOrderStatus) {
+    if (scopedOutletId || query.subOrderStatus || kitchen) {
       const clauses = ['adminSubOrder.master_order_id = "masterOrder"."id"'];
       const params: Record<string, string> = {};
 
@@ -247,6 +254,10 @@ export class OrdersService {
       if (query.subOrderStatus) {
         clauses.push("adminSubOrder.status = :subOrderStatus");
         params.subOrderStatus = query.subOrderStatus;
+      }
+
+      if (kitchen) {
+        clauses.push("adminSubOrder.status IN ('ACCEPTED', 'PREPARING')");
       }
 
       orderQuery.andWhere(
@@ -272,7 +283,11 @@ export class OrdersService {
     const subOrderWhere = {
       masterOrderId: In(orderIds),
       ...(scopedOutletId ? { outletId: scopedOutletId } : {}),
-      ...(query.subOrderStatus ? { status: query.subOrderStatus } : {}),
+      ...(kitchen
+        ? { status: In([SubOrderStatus.ACCEPTED, SubOrderStatus.PREPARING]) }
+        : query.subOrderStatus
+          ? { status: query.subOrderStatus }
+          : {}),
     };
     const subOrders = await this.subOrders.find({
       where: subOrderWhere,
@@ -358,6 +373,13 @@ export class OrdersService {
   async updateStatus(user: AuthenticatedUser, id: string, input: UpdateOrderStatusDto) {
     if (input.status === MasterOrderStatus.DELIVERED) {
       throw new ForbiddenException("Use the delivery completion code to mark delivery complete");
+    }
+
+    if (user.role === UserRole.KITCHEN) {
+      if (input.status !== MasterOrderStatus.READY || input.preparationTime !== undefined) {
+        throw new ForbiddenException("Kitchen staff may only mark accepted orders Ready");
+      }
+      return this.updateOutletSubOrderStatus(user, id, input);
     }
 
     if (user.role === UserRole.ADMIN) {
@@ -673,7 +695,10 @@ export class OrdersService {
     id: string,
     input: UpdateOrderStatusDto,
   ) {
-    const outletId = user.role === UserRole.ADMIN ? await this.requireAdminOutletId(user) : null;
+    const outletId =
+      user.role === UserRole.ADMIN || user.role === UserRole.KITCHEN
+        ? await this.requireAdminOutletId(user)
+        : null;
     const subOrder = outletId
       ? ((await this.subOrders.findOneBy({ id, outletId })) ??
         (await this.subOrders.findOneBy({ masterOrderId: id, outletId })))
@@ -682,6 +707,14 @@ export class OrdersService {
 
     if (!subOrder) {
       throw new NotFoundException("Order not found");
+    }
+
+    if (
+      user.role === UserRole.KITCHEN &&
+      subOrder.status !== SubOrderStatus.ACCEPTED &&
+      subOrder.status !== SubOrderStatus.PREPARING
+    ) {
+      throw new ForbiddenException("Kitchen staff can only complete accepted orders");
     }
 
     const order = await this.masterOrders.findOneBy({ id: subOrder.masterOrderId });
@@ -1628,7 +1661,7 @@ export class OrdersService {
 
   private async requireAdminOutletId(user: AuthenticatedUser): Promise<string> {
     const admin = await this.users.findOne({
-      where: { id: user.id, role: UserRole.ADMIN },
+      where: { id: user.id, role: user.role },
       select: { id: true, outletId: true },
     });
 

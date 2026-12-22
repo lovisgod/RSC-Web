@@ -313,10 +313,13 @@ function HandoffVerifier({
 
 export function ActiveOrdersPage() {
   const { user } = useAuth();
+  const kitchen = user?.role === "KITCHEN";
   const outletId = user?.outletId ?? "";
   const { data: orders = [], isLoading } = useOrdersQueue(outletId);
   const { mutate: updateStatus, isPending: isAdvancing } = useUpdateOrderStatus(outletId);
-  const activeOrders = orders.filter(isActiveQueueOrder);
+  const activeOrders = orders
+    .filter(isActiveQueueOrder)
+    .filter((order) => !kitchen || order.status === "ACCEPTED" || order.status === "PREPARING");
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -338,6 +341,7 @@ export function ActiveOrdersPage() {
     preparationTimeMinutes?: number,
     rejectionReason?: string,
   ) {
+    if (kitchen && status !== "READY") return;
     updateStatus({
       subOrderId,
       status,
@@ -347,6 +351,7 @@ export function ActiveOrdersPage() {
   }
 
   function handleDragEnd(event: DragEndEvent) {
+    if (kitchen) return;
     const targetColumn = event.over?.id as string | undefined;
     const order = event.active.data.current?.order as PosSubOrder | undefined;
     if (!order || !targetColumn) return;
@@ -379,9 +384,9 @@ export function ActiveOrdersPage() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <OutletPageHeader />
-      <HandoffVerifier outletId={outletId} readyOrders={ready} />
-      <RiderAssignment outletId={outletId} orders={ready} />
+      {!kitchen && <OutletPageHeader />}
+      {!kitchen && <HandoffVerifier outletId={outletId} readyOrders={ready} />}
+      {!kitchen && <RiderAssignment outletId={outletId} orders={ready} />}
 
       <p id="board-hint" className="mx-6 mb-3 shrink-0 text-xs text-slate-400">
         Drag a card to its next stage, or use the action button.
@@ -392,17 +397,19 @@ export function ActiveOrdersPage() {
           className="grid grid-cols-1 items-start gap-4 px-6 pb-6 lg:grid-cols-3"
           aria-describedby="board-hint"
         >
-          <KanbanColumn
-            id="incoming"
-            title="Incoming"
-            badge={incoming.length}
-            badgeColor="bg-orange-500"
-            orders={incoming}
-            isLoading={isLoading}
-            emptyText="No incoming orders"
-            onAdvance={handleAdvance}
-            isAdvancing={isAdvancing}
-          />
+          {!kitchen && (
+            <KanbanColumn
+              id="incoming"
+              title="Incoming"
+              badge={incoming.length}
+              badgeColor="bg-orange-500"
+              orders={incoming}
+              isLoading={isLoading}
+              emptyText="No incoming orders"
+              onAdvance={handleAdvance}
+              isAdvancing={isAdvancing}
+            />
+          )}
           <KanbanColumn
             id="preparing"
             title="Outlet Preparing"
@@ -414,17 +421,19 @@ export function ActiveOrdersPage() {
             onAdvance={handleAdvance}
             isAdvancing={isAdvancing}
           />
-          <KanbanColumn
-            id="ready"
-            title="Ready for Collection"
-            badge={ready.length}
-            badgeColor="bg-emerald-500"
-            orders={ready}
-            isLoading={isLoading}
-            emptyText="No ready orders"
-            onAdvance={handleAdvance}
-            isAdvancing={isAdvancing}
-          />
+          {!kitchen && (
+            <KanbanColumn
+              id="ready"
+              title="Ready for Collection"
+              badge={ready.length}
+              badgeColor="bg-emerald-500"
+              orders={ready}
+              isLoading={isLoading}
+              emptyText="No ready orders"
+              onAdvance={handleAdvance}
+              isAdvancing={isAdvancing}
+            />
+          )}
         </div>
       </DndContext>
     </div>

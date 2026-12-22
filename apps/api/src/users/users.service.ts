@@ -10,7 +10,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { QueryFailedError, Repository } from "typeorm";
+import { In, QueryFailedError, Repository } from "typeorm";
 
 import type { AuthenticatedUser } from "../auth/authenticated-user";
 import { Customer } from "../auth/customer.entity";
@@ -78,7 +78,7 @@ export interface RiderAdminResult {
 export interface OutletAdminResult {
   id: string;
   name: string;
-  role: UserRole.ADMIN;
+  role: UserRole.ADMIN | UserRole.KITCHEN;
   outletId: string;
   email: string;
   phone: string;
@@ -595,7 +595,7 @@ export class UsersService {
 
     const admins = await this.users.find({
       where: {
-        role: UserRole.ADMIN,
+        role: In([UserRole.ADMIN, UserRole.KITCHEN]),
         ...(query.outletId ? { outletId: query.outletId } : {}),
       },
       order: { createdAt: "DESC" },
@@ -613,7 +613,7 @@ export class UsersService {
       throw new BadRequestException("Super admin cannot delete their own account");
     }
 
-    const admin = await this.users.findOneBy({ id, role: UserRole.ADMIN });
+    const admin = await this.users.findOneBy({ id, role: In([UserRole.ADMIN, UserRole.KITCHEN]) });
 
     if (!admin) {
       throw new BadRequestException("Outlet admin not found");
@@ -771,7 +771,7 @@ export class UsersService {
     return {
       id: user.id,
       name: user.name,
-      role: UserRole.ADMIN,
+      role: user.role as UserRole.ADMIN | UserRole.KITCHEN,
       outletId: user.outletId,
       email: this.piiCrypto.decrypt(user.emailEncrypted),
       phone: this.piiCrypto.decrypt(user.phoneEncrypted),

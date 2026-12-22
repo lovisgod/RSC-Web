@@ -45,7 +45,7 @@ function createService(input: {
   const queryBuilder = createMasterOrderQueryBuilder(input.orders ?? [], input.total ?? 0);
   const users = {
     findOne: vi.fn(({ where }: { where: Partial<Customer> }) => {
-      if (where.role === UserRole.ADMIN) {
+      if (where.role === UserRole.ADMIN || where.role === UserRole.KITCHEN) {
         return Promise.resolve(
           input.adminOutletId === undefined
             ? null
@@ -60,7 +60,7 @@ function createService(input: {
       );
     }),
     findOneBy: vi.fn((where: Partial<Customer>) => {
-      if (where.role === UserRole.ADMIN) {
+      if (where.role === UserRole.ADMIN || where.role === UserRole.KITCHEN) {
         return Promise.resolve(
           input.adminOutletId === undefined
             ? null
@@ -220,6 +220,64 @@ describe(OrdersService.name, () => {
     sessionId: "session-id",
     accessTokenId: "access-token-id",
   };
+  const kitchenUser: AuthenticatedUser = { ...adminUser, role: UserRole.KITCHEN };
+
+  it("scopes the kitchen queue to its outlet and accepted or preparing sub-orders", async () => {
+    const { service, queryBuilder, subOrders } = createService({
+      adminOutletId: outletId,
+      orders: [Object.assign(new MasterOrder(), { id: "order-id" })],
+      total: 1,
+    });
+    await service.listAdmin(kitchenUser, {});
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining("adminSubOrder.status IN ('ACCEPTED', 'PREPARING')"),
+      expect.objectContaining({ outletId }),
+    );
+    expect(subOrders.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ outletId }),
+      }),
+    );
+    await expect(service.listAdmin(kitchenUser, { outletId: otherOutletId })).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it("lets kitchen staff mark an accepted own-outlet order Ready only", async () => {
+    const order = Object.assign(new MasterOrder(), {
+      id: "order-id",
+      customerId: "customer-id",
+      riderId: null,
+      status: MasterOrderStatus.CONFIRMED,
+      updatedAt: new Date(),
+    });
+    const accepted = Object.assign(new SubOrder(), {
+      id: "accepted-id",
+      masterOrderId: order.id,
+      outletId,
+      status: SubOrderStatus.ACCEPTED,
+    });
+    const pending = Object.assign(new SubOrder(), {
+      id: "pending-id",
+      masterOrderId: order.id,
+      outletId,
+      status: SubOrderStatus.PENDING,
+    });
+    const { service, subOrders } = createService({
+      adminOutletId: outletId,
+      orders: [order],
+      subOrders: [accepted, pending],
+    });
+    await expect(
+      service.updateStatus(kitchenUser, accepted.id, { status: MasterOrderStatus.CONFIRMED }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.updateStatus(kitchenUser, pending.id, { status: MasterOrderStatus.READY }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(subOrders.save).not.toHaveBeenCalled();
+    await service.updateStatus(kitchenUser, accepted.id, { status: MasterOrderStatus.READY });
+    expect(accepted.status).toBe(SubOrderStatus.READY);
+  });
 
   it("rejects outlet admins that request another outlet's orders", async () => {
     const { service } = createService({ adminOutletId: outletId });

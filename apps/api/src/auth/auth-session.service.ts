@@ -128,7 +128,7 @@ export class AuthSessionService {
     const now = nowSeconds();
 
     if (
-      isOperationalAdminRole(session.role) &&
+      (isOperationalAdminRole(session.role) || session.role === UserRole.KITCHEN) &&
       now - session.lastActivityAt > this.adminInactivityTimeoutSeconds
     ) {
       await this.redis.del(this.sessionKey(payload.sid));
@@ -190,7 +190,7 @@ export class AuthSessionService {
     const now = nowSeconds();
 
     if (
-      isOperationalAdminRole(session.role) &&
+      (isOperationalAdminRole(session.role) || session.role === UserRole.KITCHEN) &&
       now - session.lastActivityAt > this.adminInactivityTimeoutSeconds
     ) {
       await this.redis.del(this.sessionKey(payload.sid));

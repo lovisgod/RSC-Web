@@ -53,7 +53,7 @@ export class OrdersController {
 
   @Get("admin")
   @UseGuards(AuthGuard, RolesGuard)
-  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.KITCHEN)
   @ApiMessage("Admin orders retrieved")
   @ApiOperation({
     summary: "List orders for super admins and outlet admins",
@@ -139,7 +139,7 @@ export class OrdersController {
   @Patch(":id/status")
   @RateLimit({ limit: 30, windowSeconds: 60 })
   @UseGuards(AuthGuard, RolesGuard)
-  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.RIDER)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.KITCHEN, UserRole.RIDER)
   @ApiMessage("Order status updated")
   @ApiOperation({
     summary: "Update operational order status",

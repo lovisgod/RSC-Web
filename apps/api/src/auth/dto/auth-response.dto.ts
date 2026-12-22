@@ -47,10 +47,10 @@ export class LoginUserDto {
   id!: string;
 
   @ApiProperty({
-    enum: ["OWNER", "SUPER_ADMIN", "CUSTOMER", "ADMIN", "RIDER"],
+    enum: ["OWNER", "SUPER_ADMIN", "CUSTOMER", "ADMIN", "KITCHEN", "RIDER"],
     example: "CUSTOMER",
   })
-  role!: "OWNER" | "SUPER_ADMIN" | "CUSTOMER" | "ADMIN" | "RIDER";
+  role!: "OWNER" | "SUPER_ADMIN" | "CUSTOMER" | "ADMIN" | "KITCHEN" | "RIDER";
 
   @ApiProperty({
     example: "4273e96c-2887-49a5-a6d5-269f007f04f0",
@@ -84,8 +84,8 @@ export class AdminDataDto {
   @ApiProperty({ example: "Outlet Manager" })
   name!: string;
 
-  @ApiProperty({ enum: ["ADMIN"], example: "ADMIN" })
-  role!: "ADMIN";
+  @ApiProperty({ enum: ["ADMIN", "KITCHEN"], example: "ADMIN" })
+  role!: "ADMIN" | "KITCHEN";
 
   @ApiProperty({ format: "uuid" })
   outletId!: string;

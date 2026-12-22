@@ -24,6 +24,7 @@ export function OutletAdminModal({ open, outletId, onClose }: Props) {
 
 function OutletAdminModalContent({ outletId, onClose }: Omit<Props, "open">) {
   const [form, setForm] = useState(EMPTY_FORM);
+  const [role, setRole] = useState<"ADMIN" | "KITCHEN">("ADMIN");
   const [errors, setErrors] = useState<FormErrors>({});
   const [result, setResult] = useState<AdminResult | null>(null);
   const [copied, setCopied] = useState(false);
@@ -68,6 +69,7 @@ function OutletAdminModalContent({ outletId, onClose }: Omit<Props, "open">) {
       email: form.email.trim(),
       phone: form.phone.trim(),
       outletId,
+      role,
     };
     const parsed = createAdminInputSchema.safeParse(payload);
 
@@ -110,7 +112,7 @@ function OutletAdminModalContent({ outletId, onClose }: Omit<Props, "open">) {
             <p className="kicker" style={{ margin: 0 }}>
               Outlet management
             </p>
-            <h2 id="admin-modal-title">Onboard Outlet Admin</h2>
+            <h2 id="admin-modal-title">Onboard Outlet Staff</h2>
           </div>
           <button
             type="button"
@@ -127,7 +129,7 @@ function OutletAdminModalContent({ outletId, onClose }: Omit<Props, "open">) {
         {result ? (
           <div className="modal__body">
             <div className="admin-success">
-              <p className="admin-success__heading">Admin account created</p>
+              <p className="admin-success__heading">Staff account created</p>
               <p className="admin-success__sub">
                 Share the temporary password with <strong>{result.name}</strong>. They must change
                 it on first login.
@@ -168,6 +170,17 @@ function OutletAdminModalContent({ outletId, onClose }: Omit<Props, "open">) {
         ) : (
           /* Form state */
           <form className="modal__body" onSubmit={handleSubmit} noValidate>
+            <label className="field-label">
+              Staff role
+              <select
+                className="field-input"
+                value={role}
+                onChange={(event) => setRole(event.target.value as "ADMIN" | "KITCHEN")}
+              >
+                <option value="ADMIN">Outlet admin</option>
+                <option value="KITCHEN">Kitchen staff</option>
+              </select>
+            </label>
             <label className="field-label">
               Full Name *
               <input
@@ -218,7 +231,7 @@ function OutletAdminModalContent({ outletId, onClose }: Omit<Props, "open">) {
                   isPending || !form.name.trim() || !form.email.trim() || !form.phone.trim()
                 }
               >
-                {isPending ? "Creating…" : "Create Admin"}
+                {isPending ? "Creating…" : "Create Staff Account"}
               </Button>
             </div>
           </form>

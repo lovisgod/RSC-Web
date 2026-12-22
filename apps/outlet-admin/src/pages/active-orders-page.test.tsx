@@ -5,14 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assignOutletRider, riderCollect, type PosSubOrder } from "../lib/api";
 import { ActiveOrdersPage } from "./active-orders-page";
 
-const { queue } = vi.hoisted(() => ({ queue: { orders: [] as PosSubOrder[] } }));
+const { queue } = vi.hoisted(() => ({ queue: { orders: [] as PosSubOrder[], role: "ADMIN" } }));
 
-vi.mock("../hooks/use-auth", () => ({ useAuth: () => ({ user: { outletId: "outlet" } }) }));
+vi.mock("../hooks/use-auth", () => ({
+  useAuth: () => ({ user: { outletId: "outlet", role: queue.role } }),
+}));
 vi.mock("../hooks/use-orders-queue", () => ({
   useOrdersQueue: () => ({ data: queue.orders, isLoading: false }),
 }));
 vi.mock("../components/outlet-page-header", () => ({ OutletPageHeader: () => null }));
-vi.mock("../components/kanban-column", () => ({ KanbanColumn: () => null }));
+vi.mock("../components/kanban-column", () => ({
+  KanbanColumn: ({ title }: { title: string }) => <p>{title}</p>,
+}));
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
   riderCollect: vi.fn(),
@@ -48,7 +52,10 @@ function showPage() {
 }
 
 describe("pickup code entry", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queue.role = "ADMIN";
+  });
   afterEach(cleanup);
 
   it("lets an outlet admin select a rider for a ready delivery", async () => {
@@ -93,5 +100,19 @@ describe("pickup code entry", () => {
     expect(screen.getByRole("alert").textContent).toContain("matches more than one ready order");
     expect(screen.queryByRole("button", { name: "Confirm rider handoff" })).toBeNull();
     expect(riderCollect).not.toHaveBeenCalled();
+  });
+});
+
+describe("kitchen queue", () => {
+  afterEach(cleanup);
+
+  it("shows preparation without incoming or handoff controls", () => {
+    queue.role = "KITCHEN";
+    queue.orders = [readyOrder("ready", "ready-id", "123456")];
+    showPage();
+    expect(screen.getByText("Outlet Preparing")).toBeTruthy();
+    expect(screen.queryByText("Incoming")).toBeNull();
+    expect(screen.queryByText("Ready for Collection")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Pickup code" })).toBeNull();
   });
 });

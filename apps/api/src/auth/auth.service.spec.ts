@@ -519,6 +519,23 @@ describe(AuthService.name, () => {
     });
   });
 
+  it("provisions kitchen staff for an outlet with a kitchen role", async () => {
+    const result = await service.createAdmin({
+      name: "Kitchen Staff",
+      email: "kitchen@example.com",
+      phone: "08031234567",
+      outletId: "4273e96c-2887-49a5-a6d5-269f007f04f0",
+      role: UserRole.KITCHEN,
+    });
+    expect(result.role).toBe(UserRole.KITCHEN);
+    expect(customers.save).toHaveBeenCalledWith(
+      expect.objectContaining({ role: UserRole.KITCHEN }),
+    );
+    expect(emailSender.sendTemporaryPassword).toHaveBeenCalledWith(
+      expect.objectContaining({ role: "kitchen staff" }),
+    );
+  });
+
   it("resends verification for the same unverified customer", async () => {
     const existing = Object.assign(new Customer(), {
       id: customerId,

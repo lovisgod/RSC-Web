@@ -71,7 +71,7 @@ export function SettingsPage() {
         }
       />
 
-      {outletId && (
+      {outletId && user?.role !== "KITCHEN" && (
         <section className="mt-8 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
           <div
             className="flex min-h-48 items-end justify-end bg-slate-100 bg-cover bg-center p-4"
@@ -105,7 +105,7 @@ export function SettingsPage() {
         </section>
       )}
 
-      {outletId && (
+      {outletId && user?.role !== "KITCHEN" && (
         <section className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-4 border-b border-slate-100 bg-slate-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">

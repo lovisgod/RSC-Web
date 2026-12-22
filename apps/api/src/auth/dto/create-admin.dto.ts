@@ -1,7 +1,8 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import type { TransformFnParams } from "class-transformer";
-import { IsEmail, IsString, IsUUID, Length, Matches } from "class-validator";
+import { IsEmail, IsIn, IsOptional, IsString, IsUUID, Length, Matches } from "class-validator";
+import { UserRole } from "../user-role.enum";
 
 export class CreateAdminDto {
   @ApiProperty({ example: "Outlet Manager", minLength: 2, maxLength: 120 })
@@ -30,4 +31,9 @@ export class CreateAdminDto {
   @ApiProperty({ format: "uuid" })
   @IsUUID()
   outletId!: string;
+
+  @ApiProperty({ enum: ["ADMIN", "KITCHEN"], default: "ADMIN", required: false })
+  @IsOptional()
+  @IsIn([UserRole.ADMIN, UserRole.KITCHEN])
+  role?: UserRole.ADMIN | UserRole.KITCHEN;
 }

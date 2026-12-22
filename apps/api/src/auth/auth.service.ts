@@ -66,7 +66,7 @@ export interface ResendVerificationCodeResult {
 export interface AdminResult {
   id: string;
   name: string;
-  role: UserRole.ADMIN;
+  role: UserRole.ADMIN | UserRole.KITCHEN;
   outletId: string;
   temporaryPassword: string;
 }
@@ -234,7 +234,7 @@ export class AuthService {
       emailHash,
       passwordHash: await hashPassword(temporaryPassword),
       status: CustomerStatus.ACTIVE,
-      role: UserRole.ADMIN,
+      role: input.role ?? UserRole.ADMIN,
       outletId: outlet.id,
       phoneVerifiedAt: now,
       emailVerifiedAt: now,
@@ -245,14 +245,14 @@ export class AuthService {
       await this.emailSender.sendTemporaryPassword({
         email,
         name: savedAdmin.name,
-        role: "outlet admin",
+        role: input.role === UserRole.KITCHEN ? "kitchen staff" : "outlet admin",
         temporaryPassword,
       });
 
       return {
         id: savedAdmin.id,
         name: savedAdmin.name,
-        role: UserRole.ADMIN,
+        role: savedAdmin.role as UserRole.ADMIN | UserRole.KITCHEN,
         outletId: savedAdmin.outletId!,
         temporaryPassword,
       };

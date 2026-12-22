@@ -41,8 +41,7 @@ export function LoginPage() {
           "error",
         );
         setErrors({
-          identifier:
-            "Access denied. Only kitchen administrators and platform admins can log in here.",
+          identifier: "Access denied. Only outlet staff and platform admins can log in here.",
         });
         return;
       }

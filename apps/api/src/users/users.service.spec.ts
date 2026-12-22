@@ -115,7 +115,7 @@ describe(UsersService.name, () => {
     ]);
 
     expect(users.find).toHaveBeenCalledWith({
-      where: { role: UserRole.ADMIN },
+      where: { role: expect.objectContaining({ _value: [UserRole.ADMIN, UserRole.KITCHEN] }) },
       order: { createdAt: "DESC" },
     });
   });
@@ -255,7 +255,10 @@ describe(UsersService.name, () => {
       deleted: true,
     });
 
-    expect(users.findOneBy).toHaveBeenCalledWith({ id: admin.id, role: UserRole.ADMIN });
+    expect(users.findOneBy).toHaveBeenCalledWith({
+      id: admin.id,
+      role: expect.objectContaining({ _value: [UserRole.ADMIN, UserRole.KITCHEN] }),
+    });
     expect(users.softRemove).toHaveBeenCalledWith(admin);
   });
 

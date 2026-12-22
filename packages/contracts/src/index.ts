@@ -10,7 +10,14 @@ export const nigerianPhoneNumberSchema = z
   );
 
 export const customerStatusSchema = z.enum(["UNVERIFIED", "ACTIVE", "SUSPENDED"]);
-export const userRoleSchema = z.enum(["OWNER", "SUPER_ADMIN", "CUSTOMER", "ADMIN", "RIDER"]);
+export const userRoleSchema = z.enum([
+  "OWNER",
+  "SUPER_ADMIN",
+  "CUSTOMER",
+  "ADMIN",
+  "KITCHEN",
+  "RIDER",
+]);
 
 export const apiResponseSchema = <T extends z.ZodType>(dataSchema: T) =>
   z.object({
@@ -138,13 +145,14 @@ export const createAdminInputSchema = z
     email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
     phone: nigerianPhoneNumberSchema,
     outletId: z.uuid(),
+    role: z.enum(["ADMIN", "KITCHEN"]).default("ADMIN"),
   })
   .strict();
 
 export const adminResultSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1),
-  role: z.literal("ADMIN"),
+  role: z.enum(["ADMIN", "KITCHEN"]),
   outletId: z.uuid(),
   temporaryPassword: z.string().min(8),
 });
@@ -283,7 +291,7 @@ export const updateRiderInputSchema = z
 export const outletAdminSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1),
-  role: z.literal("ADMIN"),
+  role: z.enum(["ADMIN", "KITCHEN"]),
   outletId: z.uuid(),
   email: z.email(),
   phone: z.string().min(1),

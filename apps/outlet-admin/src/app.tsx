@@ -201,65 +201,67 @@ function NavigationPanel({ onNavigate }: NavigationPanelProps) {
       </div>
 
       <nav aria-label="Outlet navigation" className="mt-2 flex flex-col gap-1">
-        {navigation.map(({ icon: Icon, label, to }) => (
-          <NavLink
-            end={to === "/"}
-            key={to}
-            to={to}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              [
-                "group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold",
-                "transition-colors focus-visible:outline focus-visible:outline-2",
-                "focus-visible:outline-offset-2 focus-visible:outline-[var(--rsc-brand-light)]",
-                isActive ? "shadow-sm" : "hover:bg-[var(--rsc-sidebar-hover-bg)]",
-              ].join(" ")
-            }
-            style={({ isActive }) => ({
-              backgroundColor: isActive ? "var(--rsc-sidebar-active-bg)" : "transparent",
-              color: "var(--rsc-sidebar-ink)",
-            })}
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors"
-                  style={{
-                    backgroundColor: isActive ? "rgb(255 255 255 / 0.14)" : "transparent",
-                    color: "var(--rsc-sidebar-ink)",
-                  }}
-                  aria-hidden="true"
-                >
-                  <Icon size={18} strokeWidth={2} />
-                </span>
-                <span
-                  className="min-w-0 flex-1 truncate"
-                  style={{ color: "var(--rsc-sidebar-ink)" }}
-                >
-                  {label}
-                </span>
-                {to === "/" && activeOrderCount > 0 && (
+        {navigation
+          .filter(({ to }) => user?.role !== "KITCHEN" || to === "/")
+          .map(({ icon: Icon, label, to }) => (
+            <NavLink
+              end={to === "/"}
+              key={to}
+              to={to}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                [
+                  "group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold",
+                  "transition-colors focus-visible:outline focus-visible:outline-2",
+                  "focus-visible:outline-offset-2 focus-visible:outline-[var(--rsc-brand-light)]",
+                  isActive ? "shadow-sm" : "hover:bg-[var(--rsc-sidebar-hover-bg)]",
+                ].join(" ")
+              }
+              style={({ isActive }) => ({
+                backgroundColor: isActive ? "var(--rsc-sidebar-active-bg)" : "transparent",
+                color: "var(--rsc-sidebar-ink)",
+              })}
+            >
+              {({ isActive }) => (
+                <>
                   <span
-                    className="grid h-5 min-w-[1.25rem] shrink-0 place-items-center rounded-full px-1 text-[10px] font-bold"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors"
                     style={{
-                      backgroundColor: isActive ? "rgb(255 255 255 / 0.2)" : "var(--rsc-brand)",
+                      backgroundColor: isActive ? "rgb(255 255 255 / 0.14)" : "transparent",
                       color: "var(--rsc-sidebar-ink)",
                     }}
-                  >
-                    {activeOrderCount}
-                  </span>
-                )}
-                {isActive && activeOrderCount === 0 && (
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: "var(--rsc-sidebar-ink)" }}
                     aria-hidden="true"
-                  />
-                )}
-              </>
-            )}
-          </NavLink>
-        ))}
+                  >
+                    <Icon size={18} strokeWidth={2} />
+                  </span>
+                  <span
+                    className="min-w-0 flex-1 truncate"
+                    style={{ color: "var(--rsc-sidebar-ink)" }}
+                  >
+                    {label}
+                  </span>
+                  {to === "/" && activeOrderCount > 0 && (
+                    <span
+                      className="grid h-5 min-w-[1.25rem] shrink-0 place-items-center rounded-full px-1 text-[10px] font-bold"
+                      style={{
+                        backgroundColor: isActive ? "rgb(255 255 255 / 0.2)" : "var(--rsc-brand)",
+                        color: "var(--rsc-sidebar-ink)",
+                      }}
+                    >
+                      {activeOrderCount}
+                    </span>
+                  )}
+                  {isActive && activeOrderCount === 0 && (
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: "var(--rsc-sidebar-ink)" }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </>
+              )}
+            </NavLink>
+          ))}
       </nav>
 
       <StaffFooter {...(onNavigate ? { onNavigate } : {})} />
@@ -388,7 +390,17 @@ function AppShell() {
 function isAuthorizedOutletStaff(user: { role: string } | null): boolean {
   if (!user) return false;
   if (user.role === "CUSTOMER" || user.role === "RIDER") return false;
-  return user.role === "OWNER" || user.role === "SUPER_ADMIN" || user.role === "ADMIN";
+  return (
+    user.role === "OWNER" ||
+    user.role === "SUPER_ADMIN" ||
+    user.role === "ADMIN" ||
+    user.role === "KITCHEN"
+  );
+}
+
+function AdminOnly({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  return user?.role === "KITCHEN" ? <Navigate to="/" replace /> : children;
 }
 
 function ProtectedShell() {
@@ -419,8 +431,22 @@ export function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<ProtectedShell />}>
           <Route index element={<ActiveOrdersPage />} />
-          <Route path="menu" element={<MenuPage />} />
-          <Route path="earnings" element={<EarningsPage />} />
+          <Route
+            path="menu"
+            element={
+              <AdminOnly>
+                <MenuPage />
+              </AdminOnly>
+            }
+          />
+          <Route
+            path="earnings"
+            element={
+              <AdminOnly>
+                <EarningsPage />
+              </AdminOnly>
+            }
+          />
           <Route path="settings" element={<SettingsPage />} />
           <Route
             path="*"
