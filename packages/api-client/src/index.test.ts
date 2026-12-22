@@ -541,6 +541,8 @@ describe("registration API client", () => {
       platformCommissionBps: 1500,
       defaultVatBps: 750,
       consumptionTaxBps: 500,
+      consumptionTaxEnabled: false,
+      singleFlatDeliveryEnabled: false,
       deliveryFeeMinor: 150000,
       serviceFeeMinor: 5000,
       currency: "NGN",
