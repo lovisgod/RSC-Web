@@ -194,7 +194,7 @@ export class RealtimeGateway {
     }
 
     if (user.role === UserRole.ADMIN) {
-      const outletId = await this.getAdminOutletId(user.id);
+      const outletId = await this.getOutletStaffOutletId(user.id, UserRole.ADMIN);
 
       return outletId
         ? Boolean(await this.subOrders.findOneBy({ masterOrderId, outletId }))
@@ -217,7 +217,11 @@ export class RealtimeGateway {
       return true;
     }
 
-    return user.role === UserRole.ADMIN && (await this.getAdminOutletId(user.id)) === outletId;
+    if (user.role !== UserRole.ADMIN && user.role !== UserRole.KITCHEN) {
+      return false;
+    }
+
+    return (await this.getOutletStaffOutletId(user.id, user.role)) === outletId;
   }
 
   private async canJoinRiderRoom(
@@ -234,7 +238,7 @@ export class RealtimeGateway {
     }
 
     if (user.role === UserRole.ADMIN) {
-      const outletId = await this.getAdminOutletId(user.id);
+      const outletId = await this.getOutletStaffOutletId(user.id, UserRole.ADMIN);
       if (!outletId) {
         return false;
       }
@@ -266,9 +270,12 @@ export class RealtimeGateway {
     return false;
   }
 
-  private async getAdminOutletId(userId: string): Promise<string | null> {
+  private async getOutletStaffOutletId(
+    userId: string,
+    role: UserRole.ADMIN | UserRole.KITCHEN,
+  ): Promise<string | null> {
     const admin = await this.users.findOne({
-      where: { id: userId, role: UserRole.ADMIN },
+      where: { id: userId, role },
       select: { id: true, outletId: true },
     });
 

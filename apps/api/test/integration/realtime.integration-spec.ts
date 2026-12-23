@@ -131,6 +131,49 @@ describe("Socket.IO realtime authorization and delivery", () => {
     expect(queue.orders[0]?.subOrders[0]?.status).toBe(SubOrderStatus.READY);
   });
 
+  it("notifies kitchen staff when its outlet admin accepts an order", async () => {
+    const customer = await createUser(app, { role: UserRole.CUSTOMER });
+    const outlet = await createOutlet(app, { name: "Kitchen subscription" });
+    const otherOutlet = await createOutlet(app, { name: "Other kitchen" });
+    const admin = await createUser(app, { role: UserRole.ADMIN, outletId: outlet.id });
+    const kitchen = await createUser(app, { role: UserRole.KITCHEN, outletId: outlet.id });
+    const order = await createOrder(app, {
+      customerId: customer.id,
+      status: MasterOrderStatus.CONFIRMED,
+    });
+    const subOrder = await createSubOrder(app, {
+      masterOrderId: order.id,
+      outletId: outlet.id,
+      status: SubOrderStatus.PENDING,
+    });
+    const token = (await sessions.issueSession(kitchen)).accessToken;
+    const socket = await connectSocket(baseUrl, token, ["polling"], "cookie");
+    sockets.push(socket);
+    await expect(subscribe(socket, outletRoom(otherOutlet.id))).resolves.toMatchObject({
+      subscribed: false,
+    });
+    await expect(subscribe(socket, outletRoom(outlet.id))).resolves.toMatchObject({
+      subscribed: true,
+    });
+
+    const received = onceEvent<{ subOrderId: string; outletId: string; status: SubOrderStatus }>(
+      socket,
+      "suborder:status_update",
+    );
+    await orders.updateStatus(actor(admin.id, UserRole.ADMIN), subOrder.id, {
+      status: MasterOrderStatus.CONFIRMED,
+      preparationTime: 20,
+    });
+
+    await expect(received).resolves.toMatchObject({
+      subOrderId: subOrder.id,
+      outletId: outlet.id,
+      status: SubOrderStatus.ACCEPTED,
+    });
+    const queue = await orders.listAdmin(actor(kitchen.id, UserRole.KITCHEN), {});
+    expect(queue.orders[0]?.subOrders[0]?.status).toBe(SubOrderStatus.ACCEPTED);
+  });
+
   it("rejects customer access to the platform room", async () => {
     const customer = await createUser(app, { role: UserRole.CUSTOMER });
     const token = (await sessions.issueSession(customer)).accessToken;
@@ -241,10 +284,13 @@ function connectSocket(
   baseUrl: string,
   token: string,
   transports: Array<"polling" | "websocket"> = ["websocket"],
+  authMode: "token" | "cookie" = "token",
 ): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = io(baseUrl, {
-      auth: { token },
+      ...(authMode === "cookie"
+        ? { extraHeaders: { Cookie: `${ACCESS_TOKEN_COOKIE}=${token}` } }
+        : { auth: { token } }),
       transports,
       forceNew: true,
       reconnection: false,

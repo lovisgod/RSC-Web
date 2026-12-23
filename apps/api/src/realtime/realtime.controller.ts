@@ -45,7 +45,7 @@ export class RealtimeController {
         },
         {
           pattern: "outlet:{outletId}",
-          audience: "Matching outlet admin or super admin.",
+          audience: "Matching outlet admin or kitchen staff, or super admin.",
         },
         {
           pattern: "platform:admin",
