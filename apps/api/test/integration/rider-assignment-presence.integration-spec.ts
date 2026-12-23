@@ -38,6 +38,7 @@ describe("rider assignment presence", () => {
         const customer = await createUser(app, { role: UserRole.CUSTOMER });
         const outlet = await createOutlet(app);
         const admin = await createUser(app, { role: UserRole.ADMIN, outletId: outlet.id });
+        const kitchen = await createUser(app, { role: UserRole.KITCHEN, outletId: outlet.id });
         const rider = await createUser(app, { role: UserRole.RIDER, outletId: outlet.id });
         const order = await createOrder(app, {
           customerId: customer.id,
@@ -71,7 +72,7 @@ describe("rider assignment presence", () => {
             ).rejects.toThrow();
           }
         } else {
-          await orders.updateStatus(actor(admin.id, UserRole.ADMIN), subOrder.id, {
+          await orders.updateStatus(actor(kitchen.id, UserRole.KITCHEN), subOrder.id, {
             status: MasterOrderStatus.READY,
           });
         }

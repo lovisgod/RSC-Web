@@ -18,6 +18,7 @@ so another agent can safely pick the first unchecked task.
 
 ## P1 — Platform foundation
 
+- [x] Restrict Ready transitions to outlet-scoped kitchen staff in the API and outlet board.
 - [x] Add NestJS API foundation with validated configuration, OpenAPI,
       PostgreSQL/PostGIS, Redis, migrations, and health probes.
 - [x] Implement the first domain vertical slice: outlets and public catalog.

@@ -281,6 +281,36 @@ describe(OrdersService.name, () => {
     expect(accepted.status).toBe(SubOrderStatus.READY);
   });
 
+  it.each([UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.RIDER])(
+    "rejects Ready transitions from %s without changing the order",
+    async (role) => {
+      const order = Object.assign(new MasterOrder(), {
+        id: "order-id",
+        status: MasterOrderStatus.CONFIRMED,
+      });
+      const subOrder = Object.assign(new SubOrder(), {
+        id: "accepted-id",
+        masterOrderId: order.id,
+        outletId,
+        status: SubOrderStatus.ACCEPTED,
+      });
+      const { service, subOrders, masterOrders } = createService({
+        adminOutletId: outletId,
+        orders: [order],
+        subOrders: [subOrder],
+      });
+
+      await expect(
+        service.updateStatus({ ...adminUser, role }, subOrder.id, {
+          status: MasterOrderStatus.READY,
+        }),
+      ).rejects.toThrow("Only kitchen staff may mark an order Ready");
+      expect(subOrder.status).toBe(SubOrderStatus.ACCEPTED);
+      expect(subOrders.save).not.toHaveBeenCalled();
+      expect(masterOrders.save).not.toHaveBeenCalled();
+    },
+  );
+
   it("rejects outlet admins that request another outlet's orders", async () => {
     const { service } = createService({ adminOutletId: outletId });
 
@@ -838,7 +868,7 @@ describe(OrdersService.name, () => {
       subOrders: [outletSubOrder, otherSubOrder],
     });
 
-    await service.updateStatus(adminUser, outletSubOrder.id, {
+    await service.updateStatus(kitchenUser, outletSubOrder.id, {
       status: MasterOrderStatus.READY,
     });
 
@@ -1041,7 +1071,7 @@ describe(OrdersService.name, () => {
       subOrders: [outletSubOrder],
     });
 
-    await service.updateStatus(adminUser, outletSubOrder.id, {
+    await service.updateStatus(kitchenUser, outletSubOrder.id, {
       status: MasterOrderStatus.READY,
     });
 
@@ -1095,7 +1125,7 @@ describe(OrdersService.name, () => {
     });
 
     await expect(
-      service.updateStatus(adminUser, subOrder.id, { status: MasterOrderStatus.READY }),
+      service.updateStatus(kitchenUser, subOrder.id, { status: MasterOrderStatus.READY }),
     ).resolves.toBeDefined();
     expect(order.status).toBe(MasterOrderStatus.READY);
     expect(order.riderId).toBeNull();

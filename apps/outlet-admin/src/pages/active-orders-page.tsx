@@ -28,7 +28,6 @@ import { toastBus } from "../lib/toast-bus";
 
 const DRAG_TRANSITIONS: Record<string, Partial<Record<SubOrderStatus, MasterOrderStatus>>> = {
   preparing: { PENDING: "CONFIRMED", ACCEPTED: "PREPARING" },
-  ready: { ACCEPTED: "READY", PREPARING: "READY" },
 };
 
 type HandoffMode = "takeout" | "dispatch";
@@ -251,6 +250,7 @@ export function ActiveOrdersPage() {
     rejectionReason?: string,
   ) {
     if (kitchen && status !== "READY") return;
+    if (!kitchen && status === "READY") return;
     updateStatus({
       subOrderId,
       status,
@@ -297,7 +297,9 @@ export function ActiveOrdersPage() {
       {!kitchen && <HandoffVerifier outletId={outletId} readyOrders={ready} />}
 
       <p id="board-hint" className="mx-6 mb-3 shrink-0 text-xs text-slate-400">
-        Drag a card to its next stage, or use the action button.
+        {kitchen
+          ? "Print the accepted order, then mark it Ready."
+          : "Accept orders here. Kitchen staff mark orders Ready for collection."}
       </p>
 
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>

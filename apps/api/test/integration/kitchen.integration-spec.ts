@@ -26,6 +26,7 @@ describe("kitchen outlet workflow", () => {
     const customer = await createUser(app, { role: UserRole.CUSTOMER });
     const ownOutlet = await createOutlet(app, { name: "Kitchen A" });
     const otherOutlet = await createOutlet(app, { name: "Kitchen B" });
+    const admin = await createUser(app, { role: UserRole.ADMIN, outletId: ownOutlet.id });
     const kitchen = await createUser(app, { role: UserRole.KITCHEN, outletId: ownOutlet.id });
     const order = await createOrder(app, {
       customerId: customer.id,
@@ -63,6 +64,19 @@ describe("kitchen outlet workflow", () => {
     await expect(
       orders.updateStatus(kitchenActor, other.id, { status: MasterOrderStatus.READY }),
     ).rejects.toThrow();
+    await expect(
+      orders.updateStatus(actor(admin.id, UserRole.ADMIN), accepted.id, {
+        status: MasterOrderStatus.READY,
+      }),
+    ).rejects.toThrow("Only kitchen staff may mark an order Ready");
+    await expect(
+      orders.updateStatus(actor(admin.id, UserRole.ADMIN), accepted.id, {
+        status: MasterOrderStatus.PARTIALLY_READY,
+      }),
+    ).rejects.toThrow("Only kitchen staff may mark an order Ready");
+    expect(
+      (await dataSource.getRepository(SubOrder).findOneByOrFail({ id: accepted.id })).status,
+    ).toBe(SubOrderStatus.ACCEPTED);
     await orders.updateStatus(kitchenActor, accepted.id, { status: MasterOrderStatus.READY });
     expect(
       (await dataSource.getRepository(SubOrder).findOneByOrFail({ id: accepted.id })).status,

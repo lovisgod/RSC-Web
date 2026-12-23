@@ -26,7 +26,7 @@ export function KanbanColumn({
   onAdvance,
   isAdvancing,
 }: KanbanColumnProps) {
-  const { isOver, setNodeRef } = useDroppable({ id });
+  const { isOver, setNodeRef } = useDroppable({ id, disabled: id === "ready" });
 
   return (
     <div

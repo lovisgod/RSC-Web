@@ -392,6 +392,14 @@ export class OrdersService {
       throw new ForbiddenException("Use the delivery completion code to mark delivery complete");
     }
 
+    if (
+      user.role !== UserRole.KITCHEN &&
+      (input.status === MasterOrderStatus.READY ||
+        input.status === MasterOrderStatus.PARTIALLY_READY)
+    ) {
+      throw new ForbiddenException("Only kitchen staff may mark an order Ready");
+    }
+
     if (user.role === UserRole.KITCHEN) {
       if (input.status !== MasterOrderStatus.READY || input.preparationTime !== undefined) {
         throw new ForbiddenException("Kitchen staff may only mark accepted orders Ready");

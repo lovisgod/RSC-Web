@@ -1,6 +1,6 @@
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import type { MasterOrderStatus, SubOrderStatus } from "@rsc/contracts";
+import type { MasterOrderStatus } from "@rsc/contracts";
 import { formatNaira } from "@rsc/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GripVertical } from "lucide-react";
@@ -14,13 +14,6 @@ import { ReceiptPreviewModal } from "./receipt-preview-modal";
 import { buildReceiptFromSubOrder } from "../lib/receipt";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-const NEXT_STATUS: Partial<Record<SubOrderStatus, MasterOrderStatus>> = {
-  PENDING: "CONFIRMED",
-  ACCEPTED: "PREPARING",
-  PREPARING: "READY",
-  READY: "DELIVERED",
-};
 
 const DELIVERY_MODE_LABEL: Record<string, string> = {
   DELIVERY: "Delivery",
@@ -416,6 +409,7 @@ function IncomingCard({ order, onAdvance, isAdvancing }: KanbanCardProps) {
 // ─── Kitchen card (ACCEPTED / PREPARING) ─────────────────────────────────────
 
 function KitchenCard({ order, onAdvance, isAdvancing }: KanbanCardProps) {
+  const canMarkReady = useAuth().user?.role === "KITCHEN";
   const [showReceiptPreview, setShowReceiptPreview] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const receipt = buildReceiptFromSubOrder(order);
@@ -463,14 +457,16 @@ function KitchenCard({ order, onAdvance, isAdvancing }: KanbanCardProps) {
           >
             Print receipt
           </button>
-          <button
-            type="button"
-            disabled={isAdvancing}
-            onClick={() => onAdvance(order.id, NEXT_STATUS.PREPARING!)}
-            className="flex-1 rounded-lg bg-slate-900 px-2 py-1 text-xs font-bold text-white transition hover:bg-slate-700 disabled:opacity-50"
-          >
-            Mark Ready
-          </button>
+          {canMarkReady && (
+            <button
+              type="button"
+              disabled={isAdvancing}
+              onClick={() => onAdvance(order.id, "READY")}
+              className="flex-1 rounded-lg bg-slate-900 px-2 py-1 text-xs font-bold text-white transition hover:bg-slate-700 disabled:opacity-50"
+            >
+              Mark Ready
+            </button>
+          )}
         </div>
       </CardShell>
 

@@ -28,6 +28,12 @@
 - Prefer `gen_random_uuid()` via `pgcrypto` in new PostgreSQL designs unless the
   backend team has a reason to retain `uuid-ossp`.
 
+## Fulfillment roles
+
+An outlet admin accepts an outlet's order. Only an authenticated kitchen user
+linked to that outlet may mark its accepted or preparing sub-order Ready. Outlet
+admins retain the pickup and rider handoff actions after it is Ready.
+
 ## Web contract conventions
 
 - IDs are opaque UUID strings.

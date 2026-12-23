@@ -144,7 +144,7 @@ export class OrdersController {
   @ApiOperation({
     summary: "Update operational order status",
     description:
-      "Operational endpoint for super admins, outlet admins, and riders to update an order status. Outlet admins can only update orders that include their outlet.",
+      "Operational endpoint for super admins, outlet admins, kitchen staff, and riders to update an order status. Only kitchen staff may mark accepted orders Ready, within their outlet. Outlet admins can only update orders that include their outlet.",
   })
   updateStatus(
     @Req() request: AuthenticatedRequest,

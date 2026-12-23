@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assignOutletRider, listOutletRiders, type PosSubOrder } from "../lib/api";
 import { KanbanCard } from "./kanban-card";
 
+const { session } = vi.hoisted(() => ({ session: { role: "ADMIN" } }));
+
 vi.mock("../hooks/use-auth", () => ({
-  useAuth: () => ({ user: { outletId: "outlet-1", role: "ADMIN" } }),
+  useAuth: () => ({ user: { outletId: "outlet-1", role: session.role } }),
 }));
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
@@ -34,13 +36,13 @@ function readyOrder(overrides: Partial<PosSubOrder> = {}): PosSubOrder {
   };
 }
 
-function showCard(order: PosSubOrder) {
+function showCard(order: PosSubOrder, onAdvance = vi.fn()) {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <DndContext>
-        <KanbanCard order={order} onAdvance={vi.fn()} isAdvancing={false} />
+        <KanbanCard order={order} onAdvance={onAdvance} isAdvancing={false} />
       </DndContext>
     </QueryClientProvider>,
   );
@@ -49,6 +51,7 @@ function showCard(order: PosSubOrder) {
 describe("ready order rider assignment", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    session.role = "ADMIN";
     vi.mocked(listOutletRiders).mockResolvedValue([
       { id: "rider-1", name: "Rider One", riderStatus: "AVAILABLE" },
     ] as Awaited<ReturnType<typeof listOutletRiders>>);
@@ -101,5 +104,23 @@ describe("ready order rider assignment", () => {
       await screen.findByText("No riders are available for assignment right now."),
     ).toBeTruthy();
     expect(screen.getByRole("option", { name: "No available riders" })).toBeTruthy();
+  });
+});
+
+describe("preparation permissions", () => {
+  afterEach(cleanup);
+
+  it("does not offer Mark Ready to an outlet admin", () => {
+    session.role = "ADMIN";
+    showCard(readyOrder({ status: "ACCEPTED", masterOrderStatus: "CONFIRMED" }));
+    expect(screen.queryByRole("button", { name: "Mark Ready" })).toBeNull();
+  });
+
+  it("lets kitchen staff mark an accepted order Ready", () => {
+    session.role = "KITCHEN";
+    const onAdvance = vi.fn();
+    showCard(readyOrder({ status: "ACCEPTED", masterOrderStatus: "CONFIRMED" }), onAdvance);
+    fireEvent.click(screen.getByRole("button", { name: "Mark Ready" }));
+    expect(onAdvance).toHaveBeenCalledWith("sub-1", "READY");
   });
 });
