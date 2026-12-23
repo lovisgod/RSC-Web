@@ -115,6 +115,7 @@ test("owner can open the unlisted backup route directly", async ({ page }) => {
           isEnabled: true,
           intervalMinutes: 1440,
           recipientEmail: "owner@example.com",
+          recipientEmails: ["owner@example.com"],
           lastRunAt: null,
           nextRunAt: "2026-07-27T08:00:00.000Z",
           lastStatus: "NEVER_RUN",
@@ -133,6 +134,8 @@ test("owner can open the unlisted backup route directly", async ({ page }) => {
 
   await expect(page).toHaveURL(`${ADMIN_URL}/owner/backups`);
   await expect(page.getByRole("heading", { name: "Database backups" })).toBeVisible();
-  await expect(page.getByLabel("Recipient email")).toHaveValue("owner@example.com");
+  await expect(page.getByRole("textbox", { name: "Recipient email 1" })).toHaveValue(
+    "owner@example.com",
+  );
   await expect(page.getByRole("button", { name: "Run backup now" })).toBeVisible();
 });

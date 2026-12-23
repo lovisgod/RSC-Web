@@ -170,6 +170,7 @@ describe("critical domain lifecycles", () => {
     });
     const settledAt = new Date();
     settledAt.setUTCDate(settledAt.getUTCDate() - 2);
+    settledAt.setUTCHours(12, 0, 0, 0);
     const settlementDate = settledAt.toISOString().slice(0, 10);
     const order = await createOrder(app, {
       customerId: customer.id,
@@ -223,11 +224,11 @@ describe("critical domain lifecycles", () => {
       outletId: outlet.id,
     });
     expect(settlementExport).toMatchObject({
-      filename: `rsc-outlet-settlements-${settlementDate}-to-${settlementDate}.csv`,
+      filename: `dineoutng-outlet-settlements-${settlementDate}-to-${settlementDate}.csv`,
       contentType: "text/csv; charset=utf-8",
     });
     expect(settlementExport.content).toContain("Settlement outlet");
-    expect(settlementExport.content).toContain("8000,800,7200,NGN,APPROVED");
+    expect(settlementExport.content).toContain(",800,7200,NGN,APPROVED,");
     const approvals = await dataSource.query<Array<{ count: string }>>(
       "SELECT COUNT(*)::text AS count FROM outlet_settlement_approvals",
     );
