@@ -36,7 +36,6 @@ function createService(input: {
   orders?: MasterOrder[];
   availableRiders?: Array<{ id: string; assignmentCount: number }>;
   claimEligible?: boolean;
-  requireAppAndTracker?: boolean;
   riders?: Customer[];
   outlets?: Outlet[];
   total?: number;
@@ -144,11 +143,7 @@ function createService(input: {
   const claim = {
     query: vi.fn((sql: string) =>
       Promise.resolve(
-        sql.includes("WITH claimed AS") &&
-          input.requireAppAndTracker &&
-          input.claimEligible === false
-          ? []
-          : [{ id: "claimed" }],
+        sql.includes("WITH claimed AS") && input.claimEligible === false ? [] : [{ id: "claimed" }],
       ),
     ),
   };
@@ -193,7 +188,6 @@ function createService(input: {
       get: vi.fn().mockReturnValue({
         provider: "app",
         offlineAfterMs: 180_000,
-        requireAppAndTrackerForAssignment: input.requireAppAndTracker ?? false,
       }),
     } as never,
   );
@@ -1005,7 +999,6 @@ describe(OrdersService.name, () => {
         adminOutletId: outletId,
         availableRiders: [{ id: riderId, assignmentCount: 0 }],
         claimEligible: appOnline && trackerOnline,
-        requireAppAndTracker: true,
       });
       if (expected) {
         await expect(service.assignRider(adminUser, order.id, { riderId })).resolves.toBeDefined();
@@ -1075,6 +1068,43 @@ describe(OrdersService.name, () => {
       expect.stringContaining('ORDER BY "assignmentCount" ASC'),
       expect.not.arrayContaining([outletId]),
     );
+  });
+
+  it("keeps an order Ready when the rider goes offline before the automatic claim", async () => {
+    const order = Object.assign(new MasterOrder(), {
+      id: "ee4a20eb-214c-458b-bfab-d7633d2d44d2",
+      customerId: "2abf9577-027c-4936-83a8-e004fd56a46e",
+      riderId: null,
+      status: MasterOrderStatus.PARTIALLY_READY,
+      deliveryMode: "DELIVERY",
+      updatedAt: new Date("2026-07-02T08:00:00.000Z"),
+    });
+    const subOrder = Object.assign(new SubOrder(), {
+      id: "be139e74-fd59-430c-9b16-e0c8aeb72ff2",
+      masterOrderId: order.id,
+      outletId,
+      status: SubOrderStatus.PREPARING,
+    });
+    const riderId = "07c89f55-9343-4e69-bd41-bc18dcaf1478";
+    const { service, notifications, claim } = createService({
+      adminOutletId: outletId,
+      orders: [order],
+      subOrders: [subOrder],
+      availableRiders: [{ id: riderId, assignmentCount: 0 }],
+      claimEligible: false,
+    });
+
+    await expect(
+      service.updateStatus(adminUser, subOrder.id, { status: MasterOrderStatus.READY }),
+    ).resolves.toBeDefined();
+    expect(order.status).toBe(MasterOrderStatus.READY);
+    expect(order.riderId).toBeNull();
+    expect(notifications.createAndPush).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "ORDER_ASSIGNMENT" }),
+    );
+    const sql = claim.query.mock.calls.find(([query]) => query.includes("WITH claimed AS"))?.[0];
+    expect(sql).toContain("u.rider_app_seen_at >= $3");
+    expect(sql).toContain("rl.source = 'nav_naija' AND rl.recorded_at >= $4");
   });
 
   it("auto-assigns a rider when remaining fulfillable sub-orders are ready after one is rejected", async () => {
@@ -1150,6 +1180,7 @@ describe(OrdersService.name, () => {
       outlets: [Object.assign(new Outlet(), { id: outletId, name: "Outlet One" })],
       subOrders: [outletSubOrder],
     });
+    dataSource.query.mockResolvedValueOnce([{ recordedAt: new Date() }] as never);
     dataSource.query.mockResolvedValueOnce([
       { orderId: order.id, id: riderId, assignmentCount: 0 },
     ] as never);

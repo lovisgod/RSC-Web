@@ -69,7 +69,6 @@ export interface Environment {
   OPENCAGE_API_KEY?: string;
   OPENCAGE_BASE_URL: string;
   RIDER_TRACKING_PROVIDER: "app" | "nav_naija";
-  RIDER_REQUIRE_APP_AND_TRACKER: boolean;
   NAV_NAIJA_BASE_URL: string;
   NAV_NAIJA_API_KEY?: string;
   NAV_NAIJA_SECRET_KEY?: string;
@@ -265,7 +264,6 @@ const environmentSchema = Joi.object<Environment>({
     .uri({ scheme: ["https"] })
     .default("https://api.opencagedata.com/geocode/v1/json"),
   RIDER_TRACKING_PROVIDER: Joi.string().valid("app", "nav_naija").default("nav_naija"),
-  RIDER_REQUIRE_APP_AND_TRACKER: Joi.boolean().default(false),
   NAV_NAIJA_BASE_URL: Joi.string()
     .uri({ scheme: ["https"] })
     .default("https://api.gpsiot.net"),

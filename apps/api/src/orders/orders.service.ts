@@ -36,6 +36,12 @@ import type {
   VerifyPickupCodeDto,
 } from "./dto/orders.dto";
 
+class RiderClaimUnavailableException extends BadRequestException {
+  constructor() {
+    super("Order or rider is no longer available");
+  }
+}
+
 export interface LatestLocation {
   riderId: string;
   masterOrderId: string | null;
@@ -487,12 +493,18 @@ export class OrdersService {
       return null;
     }
 
-    const assignment = await this.assignSelectedRider(
-      rider,
-      order,
-      { id: rider.id, assignmentCount: candidate.assignmentCount },
-      "Auto assigned when rider became available",
-    );
+    let assignment: { riderId: string; dispatch: RiderDispatch };
+    try {
+      assignment = await this.assignSelectedRider(
+        rider,
+        order,
+        { id: rider.id, assignmentCount: candidate.assignmentCount },
+        "Auto assigned when rider became available",
+      );
+    } catch (error) {
+      if (error instanceof RiderClaimUnavailableException) return null;
+      throw error;
+    }
     this.realtime.emitOrderStatusUpdate({
       masterOrderId: order.id,
       customerId: order.customerId,
@@ -506,7 +518,6 @@ export class OrdersService {
 
   private async hasFreshTrackerLocation(riderId: string): Promise<boolean> {
     const tracking = this.config.get("riderTracking", { infer: true });
-    if (!tracking.requireAppAndTrackerForAssignment && tracking.provider === "app") return true;
     const rows = await this.dataSource.query<Array<{ recordedAt: Date }>>(
       `
         SELECT recorded_at AS "recordedAt"
@@ -1344,7 +1355,12 @@ export class OrdersService {
       throw error;
     }
 
-    return this.assignSelectedRider(actor, order, rider, note);
+    try {
+      return await this.assignSelectedRider(actor, order, rider, note);
+    } catch (error) {
+      if (!throwWhenUnavailable && error instanceof RiderClaimUnavailableException) return null;
+      throw error;
+    }
   }
 
   private async assignSelectedRider(
@@ -1364,9 +1380,9 @@ export class OrdersService {
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = $1 AND u.role = 'RIDER'
             AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
             AND u.rider_status = 'AVAILABLE'
-            AND (NOT $7::boolean OR (u.rider_app_seen_at >= $3
-              AND EXISTS (SELECT 1 FROM rider_locations rl WHERE rl.rider_id = u.id
-                AND rl.source = 'nav_naija' AND rl.recorded_at >= $4)))
+            AND u.rider_app_seen_at >= $3
+            AND EXISTS (SELECT 1 FROM rider_locations rl WHERE rl.rider_id = u.id
+              AND rl.source = 'nav_naija' AND rl.recorded_at >= $4)
             AND ($5::text = 'SUPER_ADMIN' OR EXISTS (
               SELECT 1 FROM sub_orders so WHERE so.master_order_id = master_orders.id
                 AND so.outlet_id = u.outlet_id AND so.deleted_at IS NULL
@@ -1383,12 +1399,11 @@ export class OrdersService {
           new Date(Date.now() - tracking.offlineAfterMs),
           actor.role,
           actor.id,
-          tracking.requireAppAndTrackerForAssignment,
         ],
       );
       return rows.length > 0;
     });
-    if (!claimed) throw new BadRequestException("Order or rider is no longer available");
+    if (!claimed) throw new RiderClaimUnavailableException();
     order.riderId = rider.id;
     await this.recordStatusEvent(
       order,
@@ -1636,8 +1651,6 @@ export class OrdersService {
     const rejectionFilter = `AND NOT EXISTS (SELECT 1 FROM order_rider_rejections r WHERE r.rider_id = u.id AND r.order_id = $${params.length})`;
     const trackingCutoffParam = params.length + 1;
     const appCutoffParam = params.length + 2;
-    const requirementParam = params.length + 3;
-    const providerParam = params.length + 4;
     const freshTracker = `EXISTS (
               SELECT 1
               FROM rider_locations tracker_locations
@@ -1646,14 +1659,9 @@ export class OrdersService {
                 AND tracker_locations.recorded_at >= $${trackingCutoffParam}
             )`;
     const trackingEligibility = `
-          AND ((NOT $${requirementParam}::boolean AND ($${providerParam}::text = 'app' OR ${freshTracker}))
-            OR ($${requirementParam}::boolean AND u.rider_app_seen_at >= $${appCutoffParam} AND ${freshTracker}))`;
-    params.push(
-      new Date(Date.now() - tracking.offlineAfterMs),
-      new Date(Date.now() - 90_000),
-      tracking.requireAppAndTrackerForAssignment,
-      tracking.provider,
-    );
+          AND u.rider_app_seen_at >= $${appCutoffParam}
+          AND ${freshTracker}`;
+    params.push(new Date(Date.now() - tracking.offlineAfterMs), new Date(Date.now() - 90_000));
 
     const rows = await this.dataSource.query<FairAvailableRiderRow[]>(
       `
