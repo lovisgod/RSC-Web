@@ -70,7 +70,6 @@ describe("platform charges contracts", () => {
       platformCommissionBps: 1500,
       defaultVatBps: 750,
       consumptionTaxBps: 500,
-      consumptionTaxEnabled: false,
       deliveryFeeMinor: 150000,
       serviceFeeMinor: 5000,
       currency: "NGN",

@@ -1651,7 +1651,6 @@ export const platformChargesSchema = z.object({
   platformCommissionBps: z.int().min(0).max(10_000),
   defaultVatBps: z.int().min(0).max(10_000),
   consumptionTaxBps: z.int().min(0).max(10_000).default(500),
-  consumptionTaxEnabled: z.boolean().default(false),
   deliveryFeeMinor: z.int().nonnegative(),
   serviceFeeMinor: z.int().nonnegative(),
   currency: currencySchema,
@@ -1662,7 +1661,6 @@ export const updatePlatformChargesInputSchema = platformChargesSchema
   .partial()
   .extend({
     consumptionTaxBps: z.int().min(0).max(10_000).optional(),
-    consumptionTaxEnabled: z.boolean().optional(),
   })
   .strict();
 

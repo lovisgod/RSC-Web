@@ -41,27 +41,17 @@
 
 - Consumption tax for new orders is calculated on the pre-discount item subtotal
   using the platform rate (500 basis points by default, configurable by super
-  admins). The rate is initially inactive until a super admin enables it after
-  every checkout client supports the new amount. While inactive, quotes and
-  server validation use zero tax even though the configured rate is 5%.
-  The charged amount is snapshotted on the master order; migrated historical
-  orders retain zero consumption tax.
+  admins). Quotes and server validation always use the configured rate. The
+  charged amount is snapshotted on the master order; migrated historical orders
+  retain zero consumption tax. The old database activation column is inert.
 - When every outlet in a delivery order uses the FLAT pricing model, the master
   order pays the platform's flat delivery fee once, including single-outlet
   orders. PER_KM and PER_LOCATION orders retain their existing per-outlet fee calculation;
   mixed-model orders also retain the existing sum pending a separate pricing
   rule.
 
-## Consumption tax release sequence
-
-1. Apply both consumption tax migrations and deploy the API and web together.
-   Verify `consumptionTaxEnabled` is false and an older tax-less checkout still
-   succeeds with a fake payment; no historical total changes.
-2. Update and test every other checkout client, including mobile. The clients
-   must use `consumptionTaxEnabled` and send `consumptionTaxMinor` in payment
-   initiation when tax is active.
-3. After those clients are deployed, a super admin activates consumption tax
-   in platform charges. Verify a new order quotes, charges, receipts, and
-   reconciles with 5% of the pre-discount item subtotal.
-4. To stop new tax charges during rollback, disable the flag. Existing order
-   snapshots and payment/refund amounts remain unchanged.
+Every checkout client, including mobile, must include `consumptionTaxMinor`
+calculated from the configured rate in payment initiation. The API rejects a
+mismatched amount. To set the rate to zero for future orders, a super admin can
+update the platform rate. Existing order snapshots and payment/refund amounts
+remain unchanged.

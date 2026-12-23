@@ -69,7 +69,6 @@ export interface PlatformCharges {
   platformCommissionBps: number;
   defaultVatBps: number;
   consumptionTaxBps: number;
-  consumptionTaxEnabled: boolean;
   deliveryFeeMinor: number;
   serviceFeeMinor: number;
   currency: "NGN";
@@ -79,7 +78,6 @@ interface PlatformChargesRow {
   platformCommissionBps: number;
   defaultVatBps: number;
   consumptionTaxBps: number;
-  consumptionTaxEnabled: boolean;
   deliveryFeeMinor: number;
   serviceFeeMinor: number;
   currency: "NGN";
@@ -202,7 +200,6 @@ export class PaymentsService {
           platform_commission_bps AS "platformCommissionBps",
           default_vat_bps AS "defaultVatBps",
           consumption_tax_bps AS "consumptionTaxBps",
-          consumption_tax_enabled AS "consumptionTaxEnabled",
           delivery_fee_minor AS "deliveryFeeMinor",
           service_fee_minor AS "serviceFeeMinor",
           currency
@@ -221,7 +218,6 @@ export class PaymentsService {
       platformCommissionBps: input.platformCommissionBps ?? current.platformCommissionBps,
       defaultVatBps: input.defaultVatBps ?? current.defaultVatBps,
       consumptionTaxBps: input.consumptionTaxBps ?? current.consumptionTaxBps,
-      consumptionTaxEnabled: input.consumptionTaxEnabled ?? current.consumptionTaxEnabled,
       deliveryFeeMinor: input.deliveryFeeMinor ?? current.deliveryFeeMinor,
       serviceFeeMinor: input.serviceFeeMinor ?? current.serviceFeeMinor,
       currency: "NGN" as const,
@@ -233,18 +229,16 @@ export class PaymentsService {
           platform_commission_bps,
           default_vat_bps,
           consumption_tax_bps,
-          consumption_tax_enabled,
           delivery_fee_minor,
           service_fee_minor,
           currency,
           updated_at
         )
-        VALUES (1, $1, $2, $3, $4, $5, $6, 'NGN', now())
+        VALUES (1, $1, $2, $3, $4, $5, 'NGN', now())
         ON CONFLICT (id) DO UPDATE SET
           platform_commission_bps = EXCLUDED.platform_commission_bps,
           default_vat_bps = EXCLUDED.default_vat_bps,
           consumption_tax_bps = EXCLUDED.consumption_tax_bps,
-          consumption_tax_enabled = EXCLUDED.consumption_tax_enabled,
           delivery_fee_minor = EXCLUDED.delivery_fee_minor,
           service_fee_minor = EXCLUDED.service_fee_minor,
           updated_at = now()
@@ -252,7 +246,6 @@ export class PaymentsService {
           platform_commission_bps AS "platformCommissionBps",
           default_vat_bps AS "defaultVatBps",
           consumption_tax_bps AS "consumptionTaxBps",
-          consumption_tax_enabled AS "consumptionTaxEnabled",
           delivery_fee_minor AS "deliveryFeeMinor",
           service_fee_minor AS "serviceFeeMinor",
           currency
@@ -261,7 +254,6 @@ export class PaymentsService {
         next.platformCommissionBps,
         next.defaultVatBps,
         next.consumptionTaxBps,
-        next.consumptionTaxEnabled,
         next.deliveryFeeMinor,
         next.serviceFeeMinor,
       ],
@@ -275,7 +267,6 @@ export class PaymentsService {
       platformCommissionBps: this.platformCommissionBps,
       defaultVatBps: this.vatBps,
       consumptionTaxBps: 500,
-      consumptionTaxEnabled: false,
       deliveryFeeMinor: this.deliveryFeeMinor,
       serviceFeeMinor: 0,
       currency: "NGN" as const,
@@ -431,9 +422,7 @@ export class PaymentsService {
         return sum + Math.round((outletSubtotalMinor * vatBps) / 10_000);
       }, 0);
       const consumptionTaxMinor = Math.round(
-        (subtotalMinor *
-          (platformCharges.consumptionTaxEnabled ? platformCharges.consumptionTaxBps : 0)) /
-          10_000,
+        (subtotalMinor * platformCharges.consumptionTaxBps) / 10_000,
       );
 
       const splitRoutes: PaymentSplitRoute[] = outletIds.map((outletId) => {
